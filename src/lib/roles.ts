@@ -1,0 +1,31 @@
+export type Role = 'owner' | 'facility_admin' | 'manager' | 'hr' | 'employee' | 'shareholder';
+
+export const ROLE_LABEL: Record<Role, string> = {
+  owner: 'Savininkas',
+  facility_admin: 'Ūkio administratorius',
+  manager: 'Vadovas',
+  hr: 'HR',
+  employee: 'Darbuotojas',
+  shareholder: 'Akcininkas',
+};
+
+export type PageDef = { href: string; title: string; roles: Role[]; ready: boolean; description: string };
+
+/** Kas kurį polapį mato. Duomenų lygmeniu tą patį dar kartą užtikrina Supabase RLS taisyklės. */
+export const PAGES: PageDef[] = [
+  { href: '/', title: 'Apžvalga', roles: ['owner', 'facility_admin', 'manager', 'hr', 'employee', 'shareholder'], ready: true, description: 'Pagrindiniai rodikliai ir nuorodos.' },
+  { href: '/veikla', title: 'Veiklos ataskaita', roles: ['owner', 'manager', 'shareholder'], ready: true, description: 'Struktūra, kas ką daro, valandos, naudos gavėjai, planas prieš faktą.' },
+  { href: '/projektai', title: 'Projektai', roles: ['owner', 'manager', 'shareholder'], ready: false, description: 'Projektų portfelis, būsena, sąnaudos.' },
+  { href: '/uzduotys', title: 'Užduotys ir terminai', roles: ['owner', 'manager'], ready: false, description: 'Vėluojančios ir artėjančios užduotys.' },
+  { href: '/pardavimai', title: 'Pardavimai', roles: ['owner', 'manager', 'shareholder'], ready: false, description: 'Leads, Deals, pasiūlymai.' },
+  { href: '/finansai', title: 'Finansai ir biudžetas', roles: ['owner', 'shareholder'], ready: false, description: 'Biudžetas prieš faktą.' },
+  { href: '/ukis', title: 'Ūkis ir biuras', roles: ['owner', 'facility_admin', 'manager', 'hr', 'employee'], ready: true, description: 'Ūkio sutartys, tiekėjai, užsakymai (kava ir kt.).' },
+  { href: '/kuras', title: 'Kuro ataskaitos', roles: ['owner', 'facility_admin', 'manager'], ready: true, description: 'Įkeliamos kuro ataskaitos ir suvestinė.' },
+  { href: '/hr', title: 'HR', roles: ['owner', 'hr', 'manager', 'employee'], ready: true, description: 'Darbuotojai, atostogos.' },
+  { href: '/admin', title: 'Vartotojai ir prieigos', roles: ['owner', 'facility_admin'], ready: true, description: 'Kvietimai, rolės, veiksmų žurnalas.' },
+];
+
+export const canSee = (role: Role | null | undefined, href: string) => {
+  const p = PAGES.find((x) => x.href === href);
+  return !!(role && p && p.roles.includes(role));
+};
