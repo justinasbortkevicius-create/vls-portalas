@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requirePage } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { fe, fh } from '@/lib/format';
-import { loadMonth, routeLibrary, monthOptions, type Vehicle } from '@/lib/fleet';
+import { loadMonth, routeLibrary, monthOptions, type Vehicle, type Receipt } from '@/lib/fleet';
 import AutoSelect from '@/components/AutoSelect';
 import ReceiptInput from '@/components/ReceiptInput';
 import { uploadReceipts, saveReceipt, addTrip, deleteTrip, saveSheet, saveVehicle, openReceipt } from './actions';
@@ -27,7 +27,10 @@ export default async function Kuras({ searchParams }: { searchParams: SP }) {
   const lib = vid ? await routeLibrary() : [];
   const tripDates = new Set(d?.trips.map((t) => t.date));
   const missing = [...new Set((d?.receipts ?? []).map((r) => r.date).filter((x): x is string => !!x && !tripDates.has(x)))];
-  const unchecked = (d?.receipts ?? []).filter((r) => !r.checked).length;
+  // Nepatikrinti kvitai rodomi visada (nuskaityta data gali būti kito mėnesio arba tuščia).
+  const pending = vid ? (((await supabase.from('fuel_receipts').select('*').eq('vehicle_id', vid).eq('checked', false).order('created_at')).data ?? []) as Receipt[]) : [];
+  const shown = [...pending, ...(d?.receipts ?? []).filter((r) => r.checked)];
+  const unchecked = pending.length;
   const hidden = (<><input type="hidden" name="v" value={vid} /><input type="hidden" name="m" value={m} /></>);
   const users = admin ? (await supabase.from('profiles').select('id,full_name,email,active').eq('active', true).order('full_name')).data ?? [] : [];
   const access = admin ? (await supabase.from('vehicle_users').select('vehicle_id,user_id')).data ?? [] : [];
@@ -59,11 +62,11 @@ export default async function Kuras({ searchParams }: { searchParams: SP }) {
         <div className="card">
           <h2>1. Kuro kvitai</h2>
           <form action={uploadReceipts} className="row noprint">{hidden}<ReceiptInput /></form>
-          <p className="muted" style={{ fontSize: 12 }}>Kvitas nuskaitomas automatiškai (data, nr., litrai, suma). Patikrinkite ir spauskite „Patvirtinti“.{unchecked ? ` Nepatikrinta: ${unchecked}.` : ''}</p>
+          <p className="muted" style={{ fontSize: 12 }}>Kvitas nuskaitomas automatiškai (data, nr., litrai, suma). Geltonos eilutės – patikrinkite, pataisykite ir spauskite „Patvirtinti“.{unchecked ? ` Laukia patikrinimo: ${unchecked}.` : ''}</p>
           <div className="tw"><table>
             <thead><tr><th>Data</th><th>Dok. nr.</th><th>Kuras</th><th className="r">Litrai</th><th className="r">Suma €</th><th>Šaltinis</th><th></th></tr></thead>
             <tbody>
-              {d.receipts.map((r) => (
+              {shown.map((r) => (
                 <tr key={r.id} style={r.checked ? undefined : { background: 'rgba(181,138,43,.12)' }}>
                   <td colSpan={7} style={{ padding: 0 }}>
                     <form action={saveReceipt} className="row" style={{ gap: 6, padding: '4px 8px', alignItems: 'center' }}>
@@ -73,14 +76,14 @@ export default async function Kuras({ searchParams }: { searchParams: SP }) {
                       <input name="fuel_type" defaultValue={r.fuel_type ?? d.vehicle!.fuel_type ?? ''} style={{ width: 100 }} />
                       <input name="liters" defaultValue={r.liters ?? ''} placeholder="l" style={{ width: 70 }} />
                       <input name="amount_eur" defaultValue={r.amount_eur ?? ''} placeholder="€" style={{ width: 80 }} />
-                      <span className="muted" style={{ fontSize: 12, flex: 1 }}>{r.checked ? '✓ patikrinta' : r.ai_note}{r.station ? ` · ${r.station}` : ''}</span>
+                      <span className="muted" style={{ fontSize: 12, flex: 1 }}>{r.checked ? '✓ patikrinta' : `⚠ patikrinkite${r.date && !r.date.startsWith(m) ? ' (kito mėnesio data)' : ''}: ${r.ai_note ?? ''}`}{r.station ? ` · ${r.station}` : ''}</span>
                       <button className="ghost">{r.checked ? 'Išsaugoti' : 'Patvirtinti'}</button>
                       <button className="ghost" name="del" value="1" title="Ištrinti">✕</button>
                     </form>
                     {r.file_path && <form action={openReceipt} style={{ padding: '0 8px 4px' }}><input type="hidden" name="path" value={r.file_path} /><button className="ghost" style={{ fontSize: 12, padding: '1px 8px' }}>Atidaryti kvitą</button></form>}
                   </td>
                 </tr>))}
-              {!d.receipts.length && <tr><td colSpan={7} className="muted">Šį mėnesį kvitų nėra.</td></tr>}
+              {!shown.length && <tr><td colSpan={7} className="muted">Šį mėnesį kvitų nėra.</td></tr>}
             </tbody>
           </table></div>
         </div>
