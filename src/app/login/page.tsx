@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client';
 
 export default function Login() {
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const supabase = createClient();
   const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined;
@@ -11,9 +12,15 @@ export default function Login() {
   const microsoft = () => supabase.auth.signInWithOAuth({ provider: 'azure', options: { scopes: 'email', redirectTo } });
   const link = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (password) {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) return setMsg(`Neprisijungta: ${error.message}`);
+      window.location.href = '/';
+      return;
+    }
     // shouldCreateUser: false – prisijungti gali tik pakviesti žmonės.
     const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo, shouldCreateUser: false } });
-    setMsg(error ? 'Šis el. paštas neturi prieigos. Kreipkitės į administratorių.' : 'Patikrinkite paštą: išsiuntėme prisijungimo nuorodą.');
+    setMsg(error ? `Nepavyko: ${error.message}` : 'Patikrinkite paštą: išsiuntėme prisijungimo nuorodą.');
   };
 
   return (
@@ -24,7 +31,8 @@ export default function Login() {
       <p className="muted" style={{ textAlign: 'center', margin: '16px 0' }}>arba</p>
       <form onSubmit={link} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <label>El. paštas<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <button className="ghost" type="submit">Gauti prisijungimo nuorodą</button>
+        <label>Slaptažodis (jei turite)<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <button className="ghost" type="submit">{password ? 'Prisijungti' : 'Gauti prisijungimo nuorodą'}</button>
       </form>
       {msg && <p className="muted" style={{ marginTop: 12 }}>{msg}</p>}
     </main>
