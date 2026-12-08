@@ -39,9 +39,10 @@ export default async function Laikas({ searchParams }: { searchParams: Promise<R
   const myTasks = active.filter((t) => t.atsakingi.some((a) => norm(a) === norm(person.name)));
   // Žmogaus aktyvios Monday užduotys automatiškai rodomos kaip eilutės – lieka įrašyti valandas.
   const have = new Set(existing.map((r) => r.taskId));
-  const fromMonday: Row[] = myTasks.filter((t) => !have.has(t.id)).sort((a, b) => (a.terminas || '9').localeCompare(b.terminas || '9')).map((t) => ({ taskId: t.id, taskName: t.uzduotis, note: '', days: blank() }));
-  const rows: Row[] = [...existing, ...fromMonday, ...Array.from({ length: extra }, () => ({ taskId: '', taskName: '', note: '', days: blank() }))];
+  const fromMonday: Row[] = myTasks.filter((t) => !have.has(t.id)).sort((a, b) => (a.terminas || '9').localeCompare(b.terminas || '9')).map((t) => ({ taskId: t.id, taskName: t.uzduotis, note: '', projektas: '', days: blank() }));
+  const rows: Row[] = [...existing, ...fromMonday, ...Array.from({ length: extra }, () => ({ taskId: '', taskName: '', note: '', projektas: '', days: blank() }))];
   const info = new Map(data.tasks.map((t) => [t.id, t]));
+  const projList = [...new Set([...data.projects.filter((p) => !/archive|finished|trash/i.test(p.grupe)).map((p) => p.pavadinimas), ...existing.map((r) => r.projektas).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'lt'));
   const nuolat = active.filter((t) => t.saltinis === 'Nuolatiniai darbai');
   const other = active.filter((t) => !myTasks.includes(t) && !nuolat.includes(t));
   const label = (t: { projektas: string; uzduotis: string }) => (t.projektas ? `${t.projektas} · ${t.uzduotis}` : t.uzduotis);
@@ -64,7 +65,7 @@ export default async function Laikas({ searchParams }: { searchParams: Promise<R
     <>
       <div>
         <h1>Mano valandos</h1>
-        <p className="muted">Savaitės lentelė. Eilutė – užduotis (projektą sistema paima pati), langeliuose valandos (1,5 arba 1:30). Jūsų aktyvios Monday užduotys jau sudėtos – lieka įrašyti valandas. Ko nėra Monday (susirinkimas, kitas darbas) – pasirinkite Nuolatinius darbus tuščioje eilutėje. Įrašoma tiesiai į Monday Timesheets.</p>
+        <p className="muted">Savaitės lentelė. Eilutė – užduotis (projektą sistema paima pati), langeliuose valandos (1,5 arba 1:30). Jūsų aktyvios Monday užduotys jau sudėtos – lieka įrašyti valandas. Ko nėra Monday (susirinkimas, kitas darbas) – tuščioje eilutėje pasirinkite Nuolatinius darbus arba tiesiog parašykite, ką darėte, ir pasirinkite projektą. Įrašoma tiesiai į Monday Timesheets.</p>
       </div>
       <p className="muted"><span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 3, border: '1px solid var(--ok)', background: 'rgba(0,200,117,.12)', verticalAlign: 'middle' }} /> žalias langelis – valandos jau įvestos Monday (papildomai vesti nereikia). Baltas – įvesta per portalą arba dar neįvesta.</p>
       {sp.ok && <div className="notice">Išsaugota. Pakeitimų: {sp.ok}.</div>}
@@ -96,7 +97,15 @@ export default async function Laikas({ searchParams }: { searchParams: Promise<R
                       <span className="badge">Monday · {t.saltinis}</span> {t.statusas}{t.terminas && <> · terminas <span className={t.veluoja ? 'over' : ''}>{t.terminas}</span></>}{t.planuota ? ` · plan. ${fh(t.planuota)} val., faktas ${fh(t.faktas)}` : ''}
                     </div>); })()}
                 </td>
-                <td><input name={`n${k}`} defaultValue={r.note} placeholder="pvz. susitikimas su klientu dėl mazgų" style={{ width: 220 }} /><input type="hidden" name={`on${k}`} value={r.note} /></td>
+                <td>
+                  <input name={`n${k}`} defaultValue={r.note} placeholder="pvz. susitikimas su klientu dėl mazgų" style={{ width: 220 }} /><input type="hidden" name={`on${k}`} value={r.note} />
+                  {!info.get(r.taskId)?.projektas && (
+                    <div style={{ marginTop: 4 }}>
+                      <select name={`p${k}`} defaultValue={r.projektas} style={{ width: 220, fontSize: 12 }}><option value="">Projektas (jei darbas be Monday užduoties)</option>{projList.map((p) => <option key={p}>{p}</option>)}</select>
+                    </div>
+                  )}
+                  <input type="hidden" name={`op${k}`} value={r.projektas} />
+                </td>
                 {r.days.map((c, d) => (
                   <td key={d} className="r">
                     <input name={`h${k}_${d}`} defaultValue={c.val ? String(c.val).replace('.', ',') : ''} inputMode="decimal" title={c.monday ? `Įvesta Monday: ${c.monday} val. Papildomai vesti nereikia.` : undefined} style={{ width: 52, textAlign: 'right', ...(c.monday ? { borderColor: 'var(--ok)', background: 'rgba(0,200,117,.12)' } : {}) }} />

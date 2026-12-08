@@ -37,6 +37,7 @@ export default async function Veikla({ searchParams }: { searchParams: Promise<R
         <label>Darbuotojas<select name="zmogus" defaultValue={sp.zmogus ?? ''}><option value="">Visi</option>{r.rates.map((n) => <option key={n}>{n}</option>)}</select></label>
         <label>Naudos gavėjas<select name="ng" defaultValue={sp.ng ?? ''}><option value="">Visi</option>{NG.map((n) => <option key={n}>{n}</option>)}</select></label>
         <button type="submit">Rodyti</button>
+        <a className="badge" href="/veikla/israsas">Detalus išrašas (PDF)</a>
         <a className="badge" download={`valandos-${range ? range[0] + '_' + range[1] : 'visos'}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Atsisiųsti Excel (CSV)</a>
       </form>
 

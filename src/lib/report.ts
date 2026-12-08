@@ -1,6 +1,7 @@
 import 'server-only';
 import { boardItems, BOARDS, col, personIds, txt } from './monday';
 import { people as mondayPeople } from './timesheet';
+import { loadTasks } from './tasks';
 
 // Sekamų darbuotojų sąrašas (Svajūno komanda, patvirtinta 2026-12-07).
 export const SEKAMI = ['Svajūnas Sandaras', 'Titas Misevičius', 'Orestas Matevičius', 'Eglė Lūžienė', 'Liudas Jurevičius', 'Mantas Kėbla', 'Irmantas Pipiras', 'Eduardas Banuševičius', 'Jonas Putrimas', 'Tomas Gečys', 'Vidas Turauskis'];
@@ -35,14 +36,16 @@ export type Entry = { id: string; darbuotojas: string; data: string; uzduotis: s
 export type Person = { darbuotojas: string; pareigybe: string; lygis: number | null; ikainis: number | null; sekamas: boolean; aktyvios: number; val: number; eur: number };
 export type PlanFact = { id: string; atsakingas: string; uzduotis: string; projektas: string; veiklos_tipas: string; statusas: string; terminas: string; planuota: number | null; faktas: number };
 
-export async function loadReport(opts: { laik: Laik; zmogus?: string; ng?: string; includeRates: boolean }) {
-  const [ts, tasks, nuolat, rates, ppl] = await Promise.all([
+export async function loadReport(opts: { laik: Laik; nuo?: string; iki?: string; zmogus?: string; ng?: string; projektas?: string; includeRates: boolean }) {
+  const [ts, tasks, nuolat, rates, ppl, all] = await Promise.all([
     boardItems(BOARDS.timesheets, ['multiple_person_mm33n2qk', 'date_mm33tedr', 'numeric_mm33cw36', 'board_relation_mm33djy7', 'long_text_mm33820b', 'dropdown_mm9t5250', 'dropdown_mm9tpj1d', 'dropdown_mm6n4wdd']),
     boardItems(BOARDS.prefabTasks, ['board_relation_mm2xmj6q', 'dropdown_mm9tnxg4', 'numeric_mm9c49x2', 'multiple_person_mm2xvc91', 'color_mm2x7qjh', 'date_mm32c00e']),
     boardItems(BOARDS.nuolatiniai, ['dropdown_mm9twv6y', 'dropdown_mm9t5xy5']),
     boardItems(BOARDS.rates, ['text_mm9tc7wj', 'numeric_mm9ttw50', 'numeric_mm9txyjc']),
     mondayPeople(),
+    loadTasks({ includeRates: false }),
   ]);
+  const A = new Map(all.tasks.map((t) => [t.id, t]));
   const P = new Map(ppl.map((p) => [p.id, p.name]));
 
   const T = new Map(tasks.map((t) => [t.id, { projektas: (col(t, 'board_relation_mm2xmj6q')?.linked_items ?? []).map((x) => x.name).join(', '), veiklos_tipas: txt(t, 'dropdown_mm9tnxg4') }]));
@@ -50,7 +53,7 @@ export async function loadReport(opts: { laik: Laik; zmogus?: string; ng?: strin
   const num = (s: string) => (s === '' ? null : Number(s));
   const R = new Map(rates.map((r) => [norm(r.name), { darbuotojas: r.name, pareigybe: txt(r, 'text_mm9tc7wj'), lygis: num(txt(r, 'numeric_mm9ttw50')), ikainis: opts.includeRates ? num(txt(r, 'numeric_mm9txyjc')) : null }]));
 
-  const range = periodRange(opts.laik);
+  const range: [string, string] | null = opts.nuo && opts.iki ? [opts.nuo, opts.iki] : periodRange(opts.laik);
   const allTs = ts.map((e) => {
     const rel = col(e, 'board_relation_mm33djy7')?.linked_items?.[0];
     return { e, rel, val: Number(txt(e, 'numeric_mm33cw36')) || 0, data: txt(e, 'date_mm33tedr'), darbuotojas: P.get(personIds(e, 'multiple_person_mm33n2qk')[0] ?? '') || txt(e, 'multiple_person_mm33n2qk').split(',')[0].trim() || 'Nenurodytas' };
@@ -59,18 +62,20 @@ export async function loadReport(opts: { laik: Laik; zmogus?: string; ng?: strin
   const entries: Entry[] = allTs
     .filter((x) => x.val > 0 && (!range || (x.data && x.data >= range[0] && x.data <= range[1])))
     .map(({ e, rel, val, data, darbuotojas }) => {
-      const tk = rel ? T.get(rel.id) : undefined, nu = rel ? N.get(rel.id) : undefined, rt = R.get(norm(darbuotojas));
-      const projektas = tk?.projektas || txt(e, 'dropdown_mm6n4wdd');
+      const tk = rel ? T.get(rel.id) : undefined, nu = rel ? N.get(rel.id) : undefined, rt = R.get(norm(darbuotojas)), at = rel ? A.get(rel.id) : undefined;
+      const projektas = tk?.projektas || at?.projektas || txt(e, 'dropdown_mm6n4wdd');
+      const note = txt(e, 'long_text_mm33820b');
       const ikainis = rt?.ikainis ?? null;
       return {
         id: e.id, darbuotojas, data, uzduotis: rel?.name ?? '—', projektas,
         naudos_gavejas: txt(e, 'dropdown_mm9t5250') || nu?.naudos_gavejas || (projektas ? 'Projektas' : 'Nepriskirta'),
-        veiklos_tipas: txt(e, 'dropdown_mm9tpj1d') || tk?.veiklos_tipas || nu?.veiklos_tipas || '',
-        rezultatas: [e.name, txt(e, 'long_text_mm33820b')].filter(Boolean).join('. '),
+        veiklos_tipas: txt(e, 'dropdown_mm9tpj1d') || tk?.veiklos_tipas || at?.veiklos_tipas || nu?.veiklos_tipas || '',
+        // Rezultatas: įrašo aprašymas; jei jo nėra – užduoties „Rezultatas“ iš Monday.
+        rezultatas: note || (e.name && e.name !== rel?.name ? e.name : '') || at?.rezultatas || '',
         val, ikainis, eur: ikainis == null ? null : Math.round(val * ikainis * 100) / 100,
       };
     })
-    .filter((x) => (!opts.ng || x.naudos_gavejas === opts.ng) && (!opts.zmogus || norm(x.darbuotojas) === norm(opts.zmogus)))
+    .filter((x) => (!opts.ng || x.naudos_gavejas === opts.ng) && (!opts.zmogus || norm(x.darbuotojas) === norm(opts.zmogus)) && (!opts.projektas || x.projektas === opts.projektas))
     .sort((a, b) => a.data.localeCompare(b.data));
 
   const sekami = new Set(SEKAMI.map(norm));
