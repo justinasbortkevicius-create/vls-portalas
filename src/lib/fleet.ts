@@ -63,3 +63,12 @@ export async function routeLibrary(vehicleId?: string) {
   (data ?? []).forEach((t) => { if (!m.has(t.route)) m.set(t.route, Number(t.km)); });
   return [...m.entries()].map(([route, km]) => ({ route, km }));
 }
+
+const MEN = ['sausis', 'vasaris', 'kovas', 'balandis', 'gegužė', 'birželis', 'liepa', 'rugpjūtis', 'rugsėjis', 'spalis', 'lapkritis', 'gruodis'];
+/** Mėnesių sąrašas pasirinkimui: nuo šio mėnesio 24 mėn. atgal. */
+export function monthOptions(now: string) {
+  const out: { value: string; label: string }[] = [];
+  let m = now;
+  for (let i = 0; i < 24; i++) { const [y, mo] = m.split('-').map(Number); out.push({ value: m, label: `${y} ${MEN[mo - 1]}` }); m = prevMonth(m); }
+  return out;
+}

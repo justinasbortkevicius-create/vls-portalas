@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { requirePage } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { fe, fh } from '@/lib/format';
-import { loadMonth, routeLibrary, type Vehicle } from '@/lib/fleet';
+import { loadMonth, routeLibrary, monthOptions, type Vehicle } from '@/lib/fleet';
+import AutoSelect from '@/components/AutoSelect';
 import ReceiptInput from '@/components/ReceiptInput';
 import { uploadReceipts, saveReceipt, addTrip, deleteTrip, saveSheet, saveVehicle, openReceipt } from './actions';
 
@@ -38,8 +39,8 @@ export default async function Kuras({ searchParams }: { searchParams: SP }) {
       {sp.klaida && <div className="card" style={{ borderColor: '#a33' }}>{sp.klaida}</div>}
 
       <form className="row noprint" style={{ marginBottom: 12 }}>
-        <label>Automobilis<select name="v" defaultValue={vid}>{vehicles.map((v) => <option key={v.id} value={v.id}>{v.plate} · {v.make}{v.active ? '' : ' (neaktyvus)'}</option>)}</select></label>
-        <label>Mėnuo<input type="month" name="m" defaultValue={m} /></label>
+        <label>Automobilis<AutoSelect name="v" value={vid} options={vehicles.map((v) => ({ value: v.id, label: `${v.plate} · ${v.make}${v.active ? '' : ' (neaktyvus)'}` }))} /></label>
+        <label>Mėnuo<AutoSelect name="m" value={m} options={monthOptions(nowM)} /></label>
         <button className="ghost">Rodyti</button>
         {vid && <Link href={`/kuras/lapas?v=${vid}&m=${m}`} className="badge">Kelionės lapas (PDF)</Link>}
       </form>

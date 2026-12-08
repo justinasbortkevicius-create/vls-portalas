@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requirePage } from '@/lib/session';
-import { loadMonth, COMPANY, APPROVER } from '@/lib/fleet';
+import { loadMonth, monthOptions, COMPANY, APPROVER } from '@/lib/fleet';
+import AutoSelect from '@/components/AutoSelect';
 import PrintButton from '@/components/PrintButton';
 
 type SP = Promise<Record<string, string | undefined>>;
@@ -24,6 +25,7 @@ export default async function Lapas({ searchParams }: { searchParams: SP }) {
     <>
       <div className="row noprint" style={{ marginBottom: 12 }}>
         <Link className="badge" href={`/kuras?v=${v.id}&m=${m}`}>← Atgal</Link>
+        <form className="row" style={{ margin: 0 }}><input type="hidden" name="v" value={v.id} /><label>Mėnuo<AutoSelect name="m" value={m} options={monthOptions(new Date().toISOString().slice(0, 7))} /></label></form>
         <PrintButton />
         {d.receipts.some((x) => !x.checked) && <span style={{ color: '#d9a441' }}>Yra nepatikrintų kvitų.</span>}
       </div>
