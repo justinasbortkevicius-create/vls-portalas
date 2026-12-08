@@ -11,7 +11,7 @@ export default async function PortalLayout({ children }: { children: React.React
   return (
     <div className="shell">
       <nav className="side">
-        <div className="brand">VLS valdymo portalas</div>
+        <div className="brand">SOLO Design portalas</div>
         {pages.map((p) => (
           <Link key={p.href} href={p.href}>{p.title}{!p.ready && <span className="muted"> · kuriama</span>}</Link>
         ))}

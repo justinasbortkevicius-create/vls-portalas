@@ -35,7 +35,7 @@ export default function Login() {
 
   return (
     <main style={{ maxWidth: 380, margin: '12vh auto', padding: 20 }} className="card">
-      <h1 style={{ marginBottom: 6 }}>VLS valdymo portalas</h1>
+      <h1 style={{ marginBottom: 6 }}>SOLO Design portalas</h1>
       <p className="muted" style={{ marginBottom: 20 }}>Prisijungimas tik pakviestiems vartotojams.</p>
       <button style={{ width: '100%' }} onClick={microsoft}>Prisijungti su Microsoft 365</button>
       <p className="muted" style={{ textAlign: 'center', margin: '16px 0' }}>arba</p>
