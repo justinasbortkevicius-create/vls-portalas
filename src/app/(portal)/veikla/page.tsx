@@ -21,6 +21,9 @@ export default async function Veikla({ searchParams }: { searchParams: Promise<R
   const maxVal = Math.max(0, ...team.map((t) => t.val));
   const groups = team.map((t) => ({ t, rows: entries.filter((e) => norm(e.darbuotojas) === norm(t.darbuotojas)) })).filter((g) => g.rows.length);
   const cols = showEur ? 8 : 7;
+  const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const head = ['Data', 'Darbuotojas', 'Projektas', 'Užduotis', 'Naudos gavėjas', 'Veiklos tipas', 'Ką padarė', 'Val.', ...(showEur ? ['Įkainis', 'EUR'] : [])];
+  const csv = '\ufeff' + [head, ...entries.map((e) => [e.data, e.darbuotojas, e.projektas, e.uzduotis, e.naudos_gavejas, e.veiklos_tipas, e.rezultatas, String(e.val).replace('.', ','), ...(showEur ? [e.ikainis ?? '', e.eur == null ? '' : String(e.eur).replace('.', ',')] : [])])].map((r) => r.map(cell).join(';')).join('\n');
 
   return (
     <>
@@ -34,6 +37,7 @@ export default async function Veikla({ searchParams }: { searchParams: Promise<R
         <label>Darbuotojas<select name="zmogus" defaultValue={sp.zmogus ?? ''}><option value="">Visi</option>{r.rates.map((n) => <option key={n}>{n}</option>)}</select></label>
         <label>Naudos gavėjas<select name="ng" defaultValue={sp.ng ?? ''}><option value="">Visi</option>{NG.map((n) => <option key={n}>{n}</option>)}</select></label>
         <button type="submit">Rodyti</button>
+        <a className="badge" download={`valandos-${range ? range[0] + '_' + range[1] : 'visos'}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>Atsisiųsti Excel (CSV)</a>
       </form>
 
       <p>{kpi.val > 0
