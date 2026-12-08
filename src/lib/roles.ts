@@ -16,8 +16,8 @@ export type PageDef = { href: string; title: string; roles: Role[]; ready: boole
 export const PAGES: PageDef[] = [
   { href: '/', title: 'Apžvalga', roles: ['owner', 'facility_admin', 'manager', 'hr', 'employee', 'shareholder'], ready: true, description: 'Pagrindiniai rodikliai ir nuorodos.' },
   { href: '/veikla', title: 'Veiklos ataskaita', roles: ['owner', 'manager', 'shareholder'], ready: true, description: 'Struktūra, kas ką daro, valandos, naudos gavėjai, planas prieš faktą.' },
-  { href: '/projektai', title: 'Projektai', roles: ['owner', 'manager', 'shareholder'], ready: false, description: 'Projektų portfelis, būsena, sąnaudos.' },
-  { href: '/uzduotys', title: 'Užduotys ir terminai', roles: ['owner', 'manager'], ready: false, description: 'Vėluojančios ir artėjančios užduotys.' },
+  { href: '/projektai', title: 'Projektai ir biudžetai', roles: ['owner', 'manager', 'shareholder'], ready: true, description: 'Projektai, užduotys, biudžetas prieš faktą (val. ir EUR).' },
+  { href: '/uzduotys', title: 'Užduotys ir terminai', roles: ['owner', 'manager'], ready: true, description: 'Visos Monday užduotys: terminai, būsenos, valandos, bet kokiu pjūviu.' },
   { href: '/pardavimai', title: 'Pardavimai', roles: ['owner', 'manager', 'shareholder'], ready: false, description: 'Leads, Deals, pasiūlymai.' },
   { href: '/finansai', title: 'Finansai ir biudžetas', roles: ['owner', 'shareholder'], ready: false, description: 'Biudžetas prieš faktą.' },
   { href: '/ukis', title: 'Ūkis ir biuras', roles: ['owner', 'facility_admin', 'manager', 'hr', 'employee', 'accounting'], ready: true, description: 'Ūkio sutartys, tiekėjai, užsakymai (kava ir kt.).' },
