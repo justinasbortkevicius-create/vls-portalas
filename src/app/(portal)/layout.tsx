@@ -1,13 +1,17 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getMe } from '@/lib/session';
+import { createClient } from '@/lib/supabase/server';
 import { PAGES, ROLE_LABEL } from '@/lib/roles';
 import { signOut } from './actions';
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const me = await getMe();
   if (!me) redirect('/login');
-  const pages = PAGES.filter((p) => p.roles.includes(me.role));
+  // Kuras rodomas tik tiems, kam priskirtas automobilis (savininkui, ūkio admin ir buhalterijai – visada).
+  const fleetAll = ['owner', 'facility_admin', 'accounting'].includes(me.role);
+  const hasCar = fleetAll || !!(await (await createClient()).from('vehicle_users').select('vehicle_id', { count: 'exact', head: true }).eq('user_id', me.id)).count;
+  const pages = PAGES.filter((p) => p.roles.includes(me.role) && (p.href !== '/kuras' || hasCar));
   return (
     <div className="shell">
       <nav className="side">

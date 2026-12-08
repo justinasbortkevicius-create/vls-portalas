@@ -22,7 +22,7 @@ export const PAGES: PageDef[] = [
   { href: '/pardavimai', title: 'Pardavimai', roles: ['owner', 'manager', 'shareholder'], ready: false, description: 'Leads, Deals, pasiūlymai.' },
   { href: '/finansai', title: 'Finansai ir biudžetas', roles: ['owner', 'shareholder'], ready: false, description: 'Biudžetas prieš faktą.' },
   { href: '/ukis', title: 'Ūkis ir biuras', roles: ['owner', 'facility_admin', 'manager', 'hr', 'employee', 'accounting'], ready: true, description: 'Ūkio sutartys, tiekėjai, užsakymai (kava ir kt.).' },
-  { href: '/kuras', title: 'Kuro ataskaitos', roles: ['owner', 'facility_admin', 'manager'], ready: true, description: 'Įkeliamos kuro ataskaitos ir suvestinė.' },
+  { href: '/kuras', title: 'Kuras ir kelionės', roles: ['owner', 'facility_admin', 'accounting', 'manager', 'hr', 'employee'], ready: true, description: 'Kuro kvitai, maršrutai, mėnesio kelionės lapas. Mato tik tie, kam priskirtas automobilis.' },
   { href: '/hr', title: 'HR ir atostogos', roles: ['owner', 'hr', 'manager', 'employee', 'accounting'], ready: true, description: 'Atostogų prašymai, darbuotojai.' },
   { href: '/saskaitos', title: 'Sąskaitos apmokėjimui', roles: ['owner', 'manager', 'hr', 'employee', 'accounting', 'facility_admin'], ready: true, description: 'Įkelk sąskaitą, vadovas patvirtina, buhalterija apmoka.' },
   { href: '/admin', title: 'Vartotojai ir prieigos', roles: ['owner', 'facility_admin'], ready: true, description: 'Kvietimai, rolės, veiksmų žurnalas.' },
