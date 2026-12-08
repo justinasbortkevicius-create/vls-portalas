@@ -19,9 +19,10 @@ export default async function Hr() {
 
   return (
     <>
-      <h1>HR</h1>
+      <h1>HR ir atostogos</h1>
       <div className="card">
         <h2>Atostogų prašymas</h2>
+        <p className="muted">Prašymas nueina tvirtinti, patvirtinus apie jį automatiškai informuojama buhalterija.</p>
         <form action={requestLeave} className="row">
           <label>Tipas<select name="type">{TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
           <label>Nuo<input type="date" name="date_from" required /></label>
@@ -32,7 +33,7 @@ export default async function Hr() {
       </div>
 
       <div className="card">
-        <h2>{hr || me.role === 'manager' ? 'Atostogos ir neatvykimai' : 'Mano prašymai'}</h2>
+        <h2>{hr || me.role === 'manager' ? 'Atostogos ir neatvykimai' : me.role === 'accounting' ? 'Patvirtintos atostogos' : 'Mano prašymai'}</h2>
         <div className="tw"><table>
           <thead><tr><th>Darbuotojas</th><th>Tipas</th><th>Nuo</th><th>Iki</th><th>Komentaras</th><th>Būsena</th></tr></thead>
           <tbody>{(leaves ?? []).map((l) => (

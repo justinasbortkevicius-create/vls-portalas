@@ -4,7 +4,7 @@ import { createServiceClient } from '@/lib/supabase/server';
 import { getMe, logAction } from '@/lib/session';
 import type { Role } from '@/lib/roles';
 
-const ALL: Role[] = ['owner', 'facility_admin', 'manager', 'hr', 'employee', 'shareholder'];
+const ALL: Role[] = ['owner', 'facility_admin', 'manager', 'hr', 'employee', 'shareholder', 'accounting'];
 // Ūkio administratorius gali kviesti tik darbuotojus ir negali keisti rolių.
 const allowedRoles = (me: Role): Role[] => (me === 'owner' ? ALL : me === 'facility_admin' ? ['employee'] : []);
 
