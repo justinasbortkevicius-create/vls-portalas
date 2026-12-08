@@ -29,7 +29,7 @@ export default async function Atostogos({ searchParams }: { searchParams: SP }) 
   for (let t = ts(L.from); t <= ts(L.to); t += 86_400_000) days.push(iso(t));
   const W = 3;
   const csv = ['Nr.;Grupė;Vardas, pavardė;Pareigybė;Pavaduoja;Pagr. nuo;Pagr. iki;d.d.;Kitos nuo;Kitos iki;d.d.;Dar nuo;Dar iki;d.d.;Iš viso d.d.;Būsena',
-    ...L.rows.map((r, i) => [i + 1, r.p.grupe ?? '', r.p.full_name, r.p.position ?? '', name(r.sub), ...r.parts.flatMap((x) => [x?.date_from ?? '', x?.date_to ?? '', x?.wd ?? '']), r.total, r.status].join(';'))].join('\n');
+    ...L.rows.map((r, i) => [i + 1, r.p.grupe ?? '', r.p.full_name, r.p.pareigybe ?? '', name(r.sub), ...r.parts.flatMap((x) => [x?.date_from ?? '', x?.date_to ?? '', x?.wd ?? '']), r.total, r.status].join(';'))].join('\n');
   const gapsBy = new Map<string, string[]>();
   L.gaps.forEach((g) => gapsBy.set(g.grupe, [...(gapsBy.get(g.grupe) ?? []), g.date]));
 

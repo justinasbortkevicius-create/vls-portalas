@@ -357,7 +357,7 @@ create or replace function is_me_employee(e uuid) returns boolean language sql s
     where h.id = e and (h.user_id = auth.uid() or (h.email is not null and lower(h.email) = lower(p.email))));
 $$;
 -- Sąrašas be asmens kontaktų: vardas, grupė, pareigybė – visiems (pavaduojančio pasirinkimui ir grafikui).
-create or replace function leave_people() returns table (id uuid, full_name text, grupe text, position text, eil int, user_id uuid, email text)
+create or replace function leave_people() returns table (id uuid, full_name text, grupe text, pareigybe text, eil int, user_id uuid, email text)
 language sql stable security definer set search_path = public as $$
   select h.id, h.full_name, h.grupe, h.position, h.eil, h.user_id,
     case when has_role('owner','hr','manager') then h.email end

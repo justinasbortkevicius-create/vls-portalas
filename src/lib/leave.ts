@@ -1,7 +1,7 @@
 import 'server-only';
 import { createClient } from './supabase/server';
 
-export type Person = { id: string; full_name: string; grupe: string | null; position: string | null; eil: number | null; user_id: string | null; email: string | null };
+export type Person = { id: string; full_name: string; grupe: string | null; pareigybe: string | null; eil: number | null; user_id: string | null; email: string | null };
 export type Plan = { id: string; employee_id: string; part: number; date_from: string; date_to: string; substitute_id: string | null; status: string; comment: string | null };
 export const PARTS: Record<number, string> = { 1: 'Pagrindinės (privaloma)', 2: 'Kitos', 3: 'Dar vienos' };
 
