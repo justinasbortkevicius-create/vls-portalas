@@ -33,7 +33,7 @@ export default async function Laikas({ searchParams }: { searchParams: Promise<R
 
   const existing = await weekRows(person.id, sav);
   const extra = Math.max(2, Number(sp.eil) || 2);
-  const blank = () => days.map(() => ({ ids: [] as string[], val: 0 }));
+  const blank = () => days.map(() => ({ ids: [] as string[], val: 0, monday: 0 }));
 
   const active = data.tasks.filter((t) => t.busena === 'aktyvi');
   const myTasks = active.filter((t) => t.atsakingi.some((a) => norm(a) === norm(person.name)));
@@ -48,6 +48,7 @@ export default async function Laikas({ searchParams }: { searchParams: Promise<R
   const names: Record<string, string> = Object.fromEntries(data.tasks.map((t) => [t.id, t.uzduotis]));
   const dayTot = days.map((_, d) => existing.reduce((s, r) => s + r.days[d].val, 0));
   const total = dayTot.reduce((a, b) => a + b, 0);
+  const fromM = existing.reduce((s, r) => s + r.days.reduce((x, c) => x + c.monday, 0), 0);
 
   const options = (sel: string, selName: string) => (
     <>
@@ -65,6 +66,7 @@ export default async function Laikas({ searchParams }: { searchParams: Promise<R
         <h1>Mano valandos</h1>
         <p className="muted">Savaitės lentelė. Eilutė – užduotis (projektą sistema paima pati), langeliuose valandos (1,5 arba 1:30). Jūsų aktyvios Monday užduotys jau sudėtos – lieka įrašyti valandas. Ko nėra Monday (susirinkimas, kitas darbas) – pasirinkite Nuolatinius darbus tuščioje eilutėje. Įrašoma tiesiai į Monday Timesheets.</p>
       </div>
+      <p className="muted"><span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 3, border: '1px solid var(--ok)', background: 'rgba(0,200,117,.12)', verticalAlign: 'middle' }} /> žalias langelis – valandos jau įvestos Monday (papildomai vesti nereikia). Baltas – įvesta per portalą arba dar neįvesta.</p>
       {sp.ok && <div className="notice">Išsaugota. Pakeitimų: {sp.ok}.</div>}
       {sp.klaida && <div className="notice">Neturite teisės pildyti kito žmogaus valandų.</div>}
 
@@ -97,14 +99,14 @@ export default async function Laikas({ searchParams }: { searchParams: Promise<R
                 <td><input name={`n${k}`} defaultValue={r.note} placeholder="pvz. susitikimas su klientu dėl mazgų" style={{ width: 220 }} /><input type="hidden" name={`on${k}`} value={r.note} /></td>
                 {r.days.map((c, d) => (
                   <td key={d} className="r">
-                    <input name={`h${k}_${d}`} defaultValue={c.val ? String(c.val).replace('.', ',') : ''} inputMode="decimal" style={{ width: 52, textAlign: 'right' }} />
+                    <input name={`h${k}_${d}`} defaultValue={c.val ? String(c.val).replace('.', ',') : ''} inputMode="decimal" title={c.monday ? `Įvesta Monday: ${c.monday} val. Papildomai vesti nereikia.` : undefined} style={{ width: 52, textAlign: 'right', ...(c.monday ? { borderColor: 'var(--ok)', background: 'rgba(0,200,117,.12)' } : {}) }} />
                     <input type="hidden" name={`i${k}_${d}`} value={c.ids.join(',')} /><input type="hidden" name={`o${k}_${d}`} value={c.val} />
                   </td>
                 ))}
                 <td className="r">{fh(r.days.reduce((s, c) => s + c.val, 0) || null)}</td>
               </tr>
             ))}
-            <tr className="grp"><td colSpan={2}>Iš viso (išsaugota)</td>{dayTot.map((v, i) => <td key={i} className={`r ${v > 10 ? 'over' : ''}`}>{fh(v || null)}</td>)}<td className="r">{fh(total)}</td></tr>
+            <tr className="grp"><td colSpan={2}>Iš viso (išsaugota){total ? <span className="muted"> · iš jų įvesta Monday {fh(fromM)} val., per portalą {fh(total - fromM)} val.</span> : null}</td>{dayTot.map((v, i) => <td key={i} className={`r ${v > 10 ? 'over' : ''}`}>{fh(v || null)}</td>)}<td className="r">{fh(total)}</td></tr>
           </tbody>
         </table>
         <div className="row" style={{ marginTop: 12 }}>

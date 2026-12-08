@@ -1,5 +1,5 @@
 import 'server-only';
-import { boardItems, BOARDS, col, gql, mondayUsers, personIds, txt } from './monday';
+import { boardItems, BOARDS, col, gql, mondayUsers, personIds, tokenUserId, txt } from './monday';
 import { norm } from './report';
 
 const C = { person: 'multiple_person_mm33n2qk', date: 'date_mm33tedr', hours: 'numeric_mm33cw36', task: 'board_relation_mm33djy7', note: 'long_text_mm33820b' };
@@ -18,7 +18,7 @@ export async function people(): Promise<Person[]> {
   }).sort((a, b) => a.name.localeCompare(b.name, 'lt'));
 }
 
-export type Cell = { ids: string[]; val: number };
+export type Cell = { ids: string[]; val: number; monday: number };
 export type Row = { taskId: string; taskName: string; note: string; days: Cell[] };
 
 export const weekDays = (monday: string) => Array.from({ length: 7 }, (_, i) => { const d = new Date(monday + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + i); return d.toISOString().slice(0, 10); });
@@ -26,15 +26,18 @@ export const weekDays = (monday: string) => Array.from({ length: 7 }, (_, i) => 
 /** Vieno žmogaus savaitės įrašai iš Timesheets, sugrupuoti pagal užduotį. */
 export async function weekRows(personId: string, monday: string): Promise<Row[]> {
   const days = weekDays(monday);
-  const items = await boardItems(BOARDS.timesheets, Object.values(C), true);
+  const [items, portalUser] = await Promise.all([boardItems(BOARDS.timesheets, Object.values(C), true), tokenUserId()]);
   const rows = new Map<string, Row>();
   items.forEach((i) => {
     const d = txt(i, C.date).slice(0, 10), k = days.indexOf(d);
     if (k < 0 || !personIds(i, C.person).includes(personId)) return;
     const rel = col(i, C.task)?.linked_items?.[0];
     const key = rel?.id ?? '';
-    const r = rows.get(key) ?? { taskId: key, taskName: rel?.name ?? 'Be užduoties', note: '', days: days.map(() => ({ ids: [], val: 0 })) };
-    r.days[k].ids.push(i.id); r.days[k].val += Number(txt(i, C.hours)) || 0;
+    const r = rows.get(key) ?? { taskId: key, taskName: rel?.name ?? 'Be užduoties', note: '', days: days.map(() => ({ ids: [], val: 0, monday: 0 })) };
+    const h = Number(txt(i, C.hours)) || 0;
+    r.days[k].ids.push(i.id); r.days[k].val += h;
+    // Įvesta tiesiai Monday (ne per portalą) – žymima, kad nedubliuotų.
+    if (String(i.creator_id) !== portalUser) r.days[k].monday += h;
     if (!r.note) r.note = txt(i, C.note) || (i.name !== rel?.name ? i.name : '');
     rows.set(key, r);
   });

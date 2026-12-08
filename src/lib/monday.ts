@@ -11,7 +11,7 @@ export const BOARDS = {
 } as const;
 
 type ColVal = { id: string; text: string | null; linked_items?: { id: string; name: string; board?: { id: string } }[]; persons_and_teams?: { id: string; kind: string }[] };
-export type MondayItem = { id: string; name: string; group?: { title: string }; column_values: ColVal[] };
+export type MondayItem = { id: string; name: string; creator_id?: string; group?: { title: string }; column_values: ColVal[] };
 
 export async function gql<T>(query: string, variables: Record<string, unknown>, fresh = false): Promise<T> {
   const res = await fetch(API, {
@@ -26,7 +26,7 @@ export async function gql<T>(query: string, variables: Record<string, unknown>, 
   return json.data as T;
 }
 
-const ITEM_FIELDS = `id name group { title } column_values(ids: $cols) { id text ... on BoardRelationValue { linked_items { id name board { id } } } ... on PeopleValue { persons_and_teams { id kind } } }`;
+const ITEM_FIELDS = `id name creator_id group { title } column_values(ids: $cols) { id text ... on BoardRelationValue { linked_items { id name board { id } } } ... on PeopleValue { persons_and_teams { id kind } } }`;
 
 /** Visi lentos įrašai (puslapiais po 500). */
 export async function boardItems(boardId: number, cols: string[], fresh = false): Promise<MondayItem[]> {
@@ -55,4 +55,10 @@ export type MondayUser = { id: string; name: string; email: string };
 export async function mondayUsers(): Promise<MondayUser[]> {
   const d = await gql<{ users: MondayUser[] }>(`query{ users(kind: non_guests, limit: 200){ id name email } }`, {});
   return d.users;
+}
+
+/** Monday vartotojas, kurio raktu jungiasi portalas (juo sukurti įrašai laikomi įvestais per portalą). */
+export async function tokenUserId(): Promise<string> {
+  const d = await gql<{ me: { id: string } }>(`query{ me{ id } }`, {});
+  return String(d.me.id);
 }
