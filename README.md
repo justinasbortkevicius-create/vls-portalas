@@ -27,7 +27,7 @@ Prisijungti gali tik pakviesti žmonės. Kiekviena peržiūra ir pakeitimas įra
 
 ## Paleidimas (vieną kartą)
 
-1. **Supabase**: sukurti projektą (regionas *Frankfurt, eu-central-1*). SQL Editor → paeiliui, kiekvieną atskirai, paleisti `supabase/migrations/` failus: `0001_init.sql`, `0002a_role_accounting.sql`, `0002b_buhalterija_saskaitos.sql`.
+1. **Supabase**: sukurti projektą (regionas *Frankfurt, eu-central-1*). SQL Editor → įklijuoti ir paleisti `supabase/setup.sql` (visa sąranka vienu kartu). `migrations/` – tas pats, išskaidyta pakeitimų istorijai.
 2. **Supabase → Authentication → URL configuration**: Site URL = portalo adresas; Redirect URLs = `https://<adresas>/auth/callback`.
 3. **Microsoft 365 prisijungimas** (nebūtina): Supabase → Authentication → Providers → Azure; reikia Entra ID programos (Client ID, Secret, Tenant URL).
 4. **Cloudflare**: Workers & Pages → Create → Import a repository → ši repozitorija. Build command: `npx opennextjs-cloudflare build`, Deploy command: `npx opennextjs-cloudflare deploy`. Kintamieji pagal `.env.example`: `NEXT_PUBLIC_*` – ir Build variables, ir Variables; kiti – kaip Secrets.
