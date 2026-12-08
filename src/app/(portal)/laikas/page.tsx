@@ -32,11 +32,16 @@ export default async function Laikas({ searchParams }: { searchParams: Promise<R
   }
 
   const existing = await weekRows(person.id, sav);
-  const extra = Math.max(3, Number(sp.eil) || 3);
-  const rows: Row[] = [...existing, ...Array.from({ length: extra }, () => ({ taskId: '', taskName: '', note: '', days: days.map(() => ({ ids: [], val: 0 })) }))];
+  const extra = Math.max(2, Number(sp.eil) || 2);
+  const blank = () => days.map(() => ({ ids: [] as string[], val: 0 }));
 
   const active = data.tasks.filter((t) => t.busena === 'aktyvi');
   const myTasks = active.filter((t) => t.atsakingi.some((a) => norm(a) === norm(person.name)));
+  // Žmogaus aktyvios Monday užduotys automatiškai rodomos kaip eilutės – lieka įrašyti valandas.
+  const have = new Set(existing.map((r) => r.taskId));
+  const fromMonday: Row[] = myTasks.filter((t) => !have.has(t.id)).sort((a, b) => (a.terminas || '9').localeCompare(b.terminas || '9')).map((t) => ({ taskId: t.id, taskName: t.uzduotis, note: '', days: blank() }));
+  const rows: Row[] = [...existing, ...fromMonday, ...Array.from({ length: extra }, () => ({ taskId: '', taskName: '', note: '', days: blank() }))];
+  const info = new Map(data.tasks.map((t) => [t.id, t]));
   const nuolat = active.filter((t) => t.saltinis === 'Nuolatiniai darbai');
   const other = active.filter((t) => !myTasks.includes(t) && !nuolat.includes(t));
   const label = (t: { projektas: string; uzduotis: string }) => (t.projektas ? `${t.projektas} · ${t.uzduotis}` : t.uzduotis);
@@ -58,7 +63,7 @@ export default async function Laikas({ searchParams }: { searchParams: Promise<R
     <>
       <div>
         <h1>Mano valandos</h1>
-        <p className="muted">Savaitės lentelė. Eilutė – užduotis (projektą sistema paima pati), langeliuose valandos (1,5 arba 1:30). Įrašoma tiesiai į Monday Timesheets.</p>
+        <p className="muted">Savaitės lentelė. Eilutė – užduotis (projektą sistema paima pati), langeliuose valandos (1,5 arba 1:30). Jūsų aktyvios Monday užduotys jau sudėtos – lieka įrašyti valandas. Ko nėra Monday (susirinkimas, kitas darbas) – pasirinkite Nuolatinius darbus tuščioje eilutėje. Įrašoma tiesiai į Monday Timesheets.</p>
       </div>
       {sp.ok && <div className="notice">Išsaugota. Pakeitimų: {sp.ok}.</div>}
       {sp.klaida && <div className="notice">Neturite teisės pildyti kito žmogaus valandų.</div>}
@@ -84,6 +89,10 @@ export default async function Laikas({ searchParams }: { searchParams: Promise<R
                 <td style={{ minWidth: 260 }}>
                   <select name={`t${k}`} defaultValue={r.taskId} style={{ width: '100%' }}>{options(r.taskId, r.taskName)}</select>
                   <input type="hidden" name={`ot${k}`} value={r.taskId} />
+                  {info.get(r.taskId) && (() => { const t = info.get(r.taskId)!; return (
+                    <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>
+                      <span className="badge">Monday · {t.saltinis}</span> {t.statusas}{t.terminas && <> · terminas <span className={t.veluoja ? 'over' : ''}>{t.terminas}</span></>}{t.planuota ? ` · plan. ${fh(t.planuota)} val., faktas ${fh(t.faktas)}` : ''}
+                    </div>); })()}
                 </td>
                 <td><input name={`n${k}`} defaultValue={r.note} placeholder="pvz. susitikimas su klientu dėl mazgų" style={{ width: 220 }} /><input type="hidden" name={`on${k}`} value={r.note} /></td>
                 {r.days.map((c, d) => (
