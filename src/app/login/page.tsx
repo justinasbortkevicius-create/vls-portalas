@@ -15,6 +15,12 @@ export default function Login() {
     if (password) {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) return setMsg(`Neprisijungta: ${error.message}`);
+      const { data: u } = await supabase.auth.getUser();
+      const { data: prof, error: pe } = await supabase.from('profiles').select('role,active').eq('id', u.user?.id ?? '').maybeSingle();
+      if (pe) return setMsg(`Slaptažodis teisingas, bet profilio klaida: ${pe.message}`);
+      if (!prof) return setMsg('Slaptažodis teisingas, bet profilis nerastas (reikia paleisti setup.sql arba sukurti vartotoją iš naujo).');
+      if (!prof.active) return setMsg('Slaptažodis teisingas, bet vartotojas išjungtas.');
+      setMsg(`Prisijungta (rolė: ${prof.role}). Kraunama...`);
       window.location.href = '/';
       return;
     }
