@@ -2,7 +2,7 @@
 
 Vidinis įmonės valdymo portalas: veiklos ataskaita iš Monday, ūkis ir biuras, kuro ataskaitos, HR, vartotojai ir prieigos.
 
-Stekas: Next.js (Vercel) + Supabase (ES regionas: duomenų bazė, prisijungimai, failai). Monday duomenys skaitomi serveryje per Monday API.
+Stekas: Next.js (Cloudflare Workers, nemokamas planas) + Supabase (ES regionas: duomenų bazė, prisijungimai, failai). Monday duomenys skaitomi serveryje per Monday API.
 
 ## Rolės
 
@@ -30,7 +30,7 @@ Prisijungti gali tik pakviesti žmonės. Kiekviena peržiūra ir pakeitimas įra
 1. **Supabase**: sukurti projektą (regionas *Frankfurt, eu-central-1*). SQL Editor → paeiliui, kiekvieną atskirai, paleisti `supabase/migrations/` failus: `0001_init.sql`, `0002a_role_accounting.sql`, `0002b_buhalterija_saskaitos.sql`.
 2. **Supabase → Authentication → URL configuration**: Site URL = portalo adresas; Redirect URLs = `https://<adresas>/auth/callback`.
 3. **Microsoft 365 prisijungimas** (nebūtina): Supabase → Authentication → Providers → Azure; reikia Entra ID programos (Client ID, Secret, Tenant URL).
-4. **Vercel**: Add New → Project → importuoti šią GitHub repozitoriją. Environment Variables – pagal `.env.example`. Regionas: Frankfurt (fra1).
+4. **Cloudflare**: Workers & Pages → Create → Import a repository → ši repozitorija. Build command: `npx opennextjs-cloudflare build`, Deploy command: `npx opennextjs-cloudflare deploy`. Kintamieji pagal `.env.example`: `NEXT_PUBLIC_*` – ir Build variables, ir Variables; kiti – kaip Secrets.
 5. Pirmasis savininkas: Supabase → Authentication → Users → *Invite user*, tada SQL: `update profiles set role = 'owner' where email = '...';`
 
 ## Kūrimas
