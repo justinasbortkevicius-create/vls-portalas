@@ -16,6 +16,7 @@ export type PageDef = { href: string; title: string; roles: Role[]; ready: boole
 export const PAGES: PageDef[] = [
   { href: '/', title: 'Apžvalga', roles: ['owner', 'facility_admin', 'manager', 'hr', 'employee', 'shareholder'], ready: true, description: 'Pagrindiniai rodikliai ir nuorodos.' },
   { href: '/veikla', title: 'Veiklos ataskaita', roles: ['owner', 'manager', 'shareholder'], ready: true, description: 'Struktūra, kas ką daro, valandos, naudos gavėjai, planas prieš faktą.' },
+  { href: '/laikas', title: 'Mano valandos', roles: ['owner', 'manager', 'hr', 'employee', 'facility_admin'], ready: true, description: 'Savaitės valandų pildymas (kaip My Hours), įrašoma į Monday.' },
   { href: '/projektai', title: 'Projektai ir biudžetai', roles: ['owner', 'manager', 'shareholder'], ready: true, description: 'Projektai, užduotys, biudžetas prieš faktą (val. ir EUR).' },
   { href: '/uzduotys', title: 'Užduotys ir terminai', roles: ['owner', 'manager'], ready: true, description: 'Visos Monday užduotys: terminai, būsenos, valandos, bet kokiu pjūviu.' },
   { href: '/pardavimai', title: 'Pardavimai', roles: ['owner', 'manager', 'shareholder'], ready: false, description: 'Leads, Deals, pasiūlymai.' },

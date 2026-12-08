@@ -1,13 +1,14 @@
 import 'server-only';
-import { boardItems, BOARDS, col, txt } from './monday';
+import { boardItems, BOARDS, col, personIds, txt } from './monday';
+import { people as mondayPeople } from './timesheet';
 
 // Sekamų darbuotojų sąrašas (Svajūno komanda, patvirtinta 2026-12-07).
 export const SEKAMI = ['Svajūnas Sandaras', 'Titas Misevičius', 'Orestas Matevičius', 'Eglė Lūžienė', 'Liudas Jurevičius', 'Mantas Kėbla', 'Irmantas Pipiras', 'Eduardas Banuševičius', 'Jonas Putrimas', 'Tomas Gečys', 'Vidas Turauskis'];
 
 export const norm = (s: string) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
-export type Laik = 'sav' | 'psav' | 'men' | 'pmen' | 'metai' | 'visi';
-export const LAIK_LABEL: Record<Laik, string> = { sav: 'Ši savaitė', psav: 'Praėjusi savaitė', men: 'Šis mėnuo', pmen: 'Praėjęs mėnuo', metai: 'Šie metai', visi: 'Visas laikotarpis' };
+export type Laik = 'siandien' | 'vakar' | 'sav' | 'psav' | 'men' | 'pmen' | 'metai' | 'visi';
+export const LAIK_LABEL: Record<Laik, string> = { siandien: 'Šiandien', vakar: 'Vakar', sav: 'Ši savaitė', psav: 'Praėjusi savaitė', men: 'Šis mėnuo', pmen: 'Praėjęs mėnuo', metai: 'Šie metai', visi: 'Visas laikotarpis' };
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -15,7 +16,10 @@ export function periodRange(laik: Laik, now = new Date()): [string, string] | nu
   const day = (now.getDay() + 6) % 7;
   const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - day);
   const add = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const r: Record<Laik, [Date, Date] | null> = {
+    siandien: [t0, t0],
+    vakar: [add(t0, -1), add(t0, -1)],
     sav: [mon, add(mon, 6)],
     psav: [add(mon, -7), add(mon, -1)],
     men: [new Date(now.getFullYear(), now.getMonth(), 1), new Date(now.getFullYear(), now.getMonth() + 1, 0)],
@@ -32,12 +36,14 @@ export type Person = { darbuotojas: string; pareigybe: string; lygis: number | n
 export type PlanFact = { id: string; atsakingas: string; uzduotis: string; projektas: string; veiklos_tipas: string; statusas: string; terminas: string; planuota: number | null; faktas: number };
 
 export async function loadReport(opts: { laik: Laik; zmogus?: string; ng?: string; includeRates: boolean }) {
-  const [ts, tasks, nuolat, rates] = await Promise.all([
+  const [ts, tasks, nuolat, rates, ppl] = await Promise.all([
     boardItems(BOARDS.timesheets, ['multiple_person_mm33n2qk', 'date_mm33tedr', 'numeric_mm33cw36', 'board_relation_mm33djy7', 'long_text_mm33820b', 'dropdown_mm9t5250', 'dropdown_mm9tpj1d', 'dropdown_mm6n4wdd']),
     boardItems(BOARDS.prefabTasks, ['board_relation_mm2xmj6q', 'dropdown_mm9tnxg4', 'numeric_mm9c49x2', 'multiple_person_mm2xvc91', 'color_mm2x7qjh', 'date_mm32c00e']),
     boardItems(BOARDS.nuolatiniai, ['dropdown_mm9twv6y', 'dropdown_mm9t5xy5']),
     boardItems(BOARDS.rates, ['text_mm9tc7wj', 'numeric_mm9ttw50', 'numeric_mm9txyjc']),
+    mondayPeople(),
   ]);
+  const P = new Map(ppl.map((p) => [p.id, p.name]));
 
   const T = new Map(tasks.map((t) => [t.id, { projektas: (col(t, 'board_relation_mm2xmj6q')?.linked_items ?? []).map((x) => x.name).join(', '), veiklos_tipas: txt(t, 'dropdown_mm9tnxg4') }]));
   const N = new Map(nuolat.map((n) => [n.id, { naudos_gavejas: txt(n, 'dropdown_mm9twv6y'), veiklos_tipas: txt(n, 'dropdown_mm9t5xy5') }]));
@@ -47,7 +53,7 @@ export async function loadReport(opts: { laik: Laik; zmogus?: string; ng?: strin
   const range = periodRange(opts.laik);
   const allTs = ts.map((e) => {
     const rel = col(e, 'board_relation_mm33djy7')?.linked_items?.[0];
-    return { e, rel, val: Number(txt(e, 'numeric_mm33cw36')) || 0, data: txt(e, 'date_mm33tedr'), darbuotojas: txt(e, 'multiple_person_mm33n2qk').split(',')[0].trim() || 'Nenurodytas' };
+    return { e, rel, val: Number(txt(e, 'numeric_mm33cw36')) || 0, data: txt(e, 'date_mm33tedr'), darbuotojas: P.get(personIds(e, 'multiple_person_mm33n2qk')[0] ?? '') || txt(e, 'multiple_person_mm33n2qk').split(',')[0].trim() || 'Nenurodytas' };
   });
 
   const entries: Entry[] = allTs
