@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
 export default function Login() {
@@ -7,6 +7,10 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const supabase = createClient();
+  useEffect(() => {
+    const k = new URLSearchParams(window.location.search).get('klaida');
+    if (k) setMsg(`Nepavyko: ${k}`); // eslint-disable-line react-hooks/set-state-in-effect
+  }, []);
   const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined;
 
   const microsoft = () => supabase.auth.signInWithOAuth({ provider: 'azure', options: { scopes: 'email', redirectTo } });
