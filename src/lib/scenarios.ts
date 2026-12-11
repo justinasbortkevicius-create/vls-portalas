@@ -2,7 +2,7 @@
 // Šaltinis: Solos Systems biudžetas 2027 (2026-11-11). Bendrosios išlaidos keliauja kartu su žmonėmis pagal FTE.
 // 3 scenarijuje marketingo biudžetas (Socium, 40 k€) lieka SOLO Design.
 
-export type Who = 'SD' | 'SP' | '';
+export type Who = 'SD' | 'SP' | 'SD+SP' | '';
 export type Scenario = {
   id: string; title: string; note: string;
   sdFte: number; spFte: number; sdK: number; spK: number; monthK: number; handoff: string;
@@ -35,7 +35,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'S3', title: '3. SD – produktas, R&D, marketingas', note: 'Visą kliento kelią valdo Prefab',
     sdFte: 5, spFte: 21.5, sdK: 400, spK: 1062, monthK: 33, handoff: 'Nėra – klientą valdo Prefab',
-    steps: ['SP', 'SP', 'SP', 'SP', 'SP', 'SP', 'SP', 'SP'],
+    steps: ['SD+SP', 'SD+SP', 'SP', 'SP', 'SP', 'SP', 'SP', 'SP'],
     sd: ['Produkto vystymas, R&D, NTĮ / ETA, ES projektai', 'Renovacijos įvedimas į rinką', 'Marketingo koordinavimas, pristatymai (sales support)'],
     sp: ['Pardavimai, sąmatos, projektavimas, PV', 'Gamyba, KK, montavimas, garantija'],
     plus: ['Mažiausia SD', 'Vienas marketingo balsas visai grupei'],

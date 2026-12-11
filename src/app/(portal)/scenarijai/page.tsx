@@ -11,6 +11,7 @@ const SP_COLOR = '#B8692A';
 
 function Step({ who }: { who: Who }) {
   if (!who) return <td />;
+  if (who === 'SD+SP') return <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}><span style={{ display: 'inline-block', padding: '2px 6px', borderRadius: '6px 0 0 6px', background: SD_COLOR, color: '#fff', fontSize: 12, fontWeight: 600 }}>SD</span><span style={{ display: 'inline-block', padding: '2px 6px', borderRadius: '0 6px 6px 0', background: SP_COLOR, color: '#fff', fontSize: 12, fontWeight: 600 }}>Prefab</span></td>;
   const bg = who === 'SD' ? SD_COLOR : SP_COLOR;
   return <td style={{ textAlign: 'center' }}><span style={{ display: 'inline-block', minWidth: 38, padding: '2px 6px', borderRadius: 6, background: bg, color: '#fff', fontSize: 12, fontWeight: 600 }}>{who === 'SD' ? 'SD' : 'Prefab'}</span></td>;
 }
@@ -58,7 +59,7 @@ export default async function Page() {
 
       <div className="card">
         <h2>Kas ką daro: nuo užklausos iki garantijos</h2>
-        <p className="muted">Visuose scenarijuose SOLO Design lieka produkto vystymas, R&amp;D, NTĮ / ETA ir marketingo koordinavimas.</p>
+        <p className="muted">Visuose scenarijuose SOLO Design lieka produkto vystymas, R&amp;D, NTĮ / ETA ir marketingo koordinavimas. „SD + Prefab“ 3 scenarijuje: SD atveda užklausas per marketingą, pristatymus ir renovacijos įvedimą į rinką, teikia sales support sąmatai ir KP, o parduoda ir sutartį pasirašo Prefab.</p>
         <div className="tw"><table>
           <thead><tr><th>Scenarijus</th>{STEPS.map((s, i) => <th key={s} style={{ textAlign: 'center' }}>{i + 1}. {s}</th>)}</tr></thead>
           <tbody>{SCENARIOS.map((s) => <tr key={s.id}><td>{s.title}</td>{s.steps.map((w, i) => <Step key={i} who={w} />)}</tr>)}</tbody>
