@@ -21,6 +21,7 @@ export const PAGES: PageDef[] = [
   { href: '/uzduotys', title: 'Užduotys ir terminai', roles: ['owner', 'manager'], ready: true, description: 'Visos Monday užduotys: terminai, būsenos, valandos, bet kokiu pjūviu.' },
   { href: '/pardavimai', title: 'Pardavimai', roles: ['owner', 'manager', 'shareholder'], ready: false, description: 'Leads, Deals, pasiūlymai.' },
   { href: '/finansai', title: 'Finansai ir biudžetas', roles: ['owner', 'shareholder'], ready: false, description: 'Biudžetas prieš faktą.' },
+  { href: '/scenarijai', title: 'Scenarijai', roles: ['owner', 'shareholder'], ready: true, description: 'Trys SOLO Design ir SOLO Prefab veiklos scenarijai: kas ką daro, žmonės ir pinigai.' },
   { href: '/ukis', title: 'Ūkis ir biuras', roles: ['owner', 'facility_admin', 'manager', 'hr', 'employee', 'accounting'], ready: true, description: 'Ūkio sutartys, tiekėjai, užsakymai (kava ir kt.).' },
   { href: '/kuras', title: 'Kuras ir kelionės', roles: ['owner', 'facility_admin', 'accounting', 'manager', 'hr', 'employee'], ready: true, description: 'Kuro kvitai, maršrutai, mėnesio kelionės lapas. Mato tik tie, kam priskirtas automobilis.' },
   { href: '/atostogos', title: 'Atostogų planas', roles: ['owner', 'hr', 'manager', 'employee', 'accounting', 'facility_admin'], ready: true, description: 'Metinis atostogų planas: kiekvienas pildo savo, pavaduojantis, suvestinė ir konfliktai.' },
