@@ -7,16 +7,16 @@ const PROMPT = `Tai degalinės kvitas (Lietuva). Grąžink TIK JSON be paaiškin
 {"date":"YYYY-MM-DD","doc_no":"kvito/čekio numeris","fuel_type":"Benzinas arba Dyzelinas arba Dujos arba Elektra","liters":0.00,"amount_eur":0.00,"station":"degalinė ir vieta"}
 Jei reikšmės nematai – null. liters – įpiltas degalų kiekis litrais, amount_eur – bendra suma su PVM.`;
 
-const VISION = '@cf/meta/llama-3.2-11b-vision-instruct';
-const TEXT = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+export const VISION = '@cf/meta/llama-3.2-11b-vision-instruct';
+export const TEXT = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 
-type AI = { run: (m: string, i: unknown) => Promise<{ response?: string }>; toMarkdown?: (d: { name: string; blob: Blob }[]) => Promise<{ data?: string }[]> };
+export type AI = { run: (m: string, i: unknown) => Promise<{ response?: string }>; toMarkdown?: (d: { name: string; blob: Blob }[]) => Promise<{ data?: string }[]> };
 
-async function ai(): Promise<AI | null> {
+export async function ai(): Promise<AI | null> {
   try { return ((await getCloudflareContext({ async: true })).env as unknown as { AI?: AI }).AI ?? null; } catch { return null; }
 }
 
-async function run(a: AI, model: string, input: Record<string, unknown>) {
+export async function run(a: AI, model: string, input: Record<string, unknown>) {
   try { return await a.run(model, input); }
   catch (e) {
     // Meta modeliams pirmą kartą reikia sutikti su licencija.

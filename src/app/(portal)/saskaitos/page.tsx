@@ -1,10 +1,12 @@
 import { requirePage } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { fe } from '@/lib/format';
-import { openFile, setInvoiceStatus, uploadInvoice } from './actions';
+import ReceiptInput from '@/components/ReceiptInput';
+import { fixInvoice, openFile, sendSummary, setInvoiceStatus, uploadInvoice } from './actions';
 
-export default async function Saskaitos() {
+export default async function Saskaitos({ searchParams }: { searchParams: Promise<{ suvestine?: string }> }) {
   const me = await requirePage('/saskaitos');
+  const { suvestine } = await searchParams;
   const supabase = await createClient();
   const approver = me.role === 'owner' || me.role === 'manager';
   const accounting = me.role === 'accounting' || me.role === 'owner';
@@ -25,16 +27,20 @@ export default async function Saskaitos() {
 
       <div className="card">
         <h2>Įkelti sąskaitą</h2>
+        <p className="muted">Užtenka įkelti failą (PDF arba nuotrauką, galima kelis). Tiekėjas, numeris, suma ir terminas nuskaitomi automatiškai, vadovas ir buhalterija gauna laišką.</p>
         <form action={uploadInvoice} className="row">
-          <label>Tiekėjas<input name="supplier" required /></label>
-          <label>Sąskaitos nr.<input name="number" /></label>
-          <label>Suma € su PVM<input name="amount_eur" required style={{ width: 110 }} /></label>
-          <label>Apmokėti iki<input type="date" name="due_date" /></label>
-          <label>Už ką / projektas<input name="purpose" /></label>
-          <label>Failas (PDF)<input type="file" name="file" required accept=".pdf,.jpg,.jpeg,.png" /></label>
-          <button>Pateikti</button>
+          <ReceiptInput label="Sąskaitos (PDF arba nuotrauka)" button="Įkelti" />
+          <label>Už ką / projektas (nebūtina)<input name="purpose" /></label>
         </form>
       </div>
+
+      {approver && (
+        <form action={sendSummary} className="row" style={{ margin: '0 0 14px' }}>
+          <label>Mėnuo<input type="month" name="month" defaultValue={new Date().toISOString().slice(0, 7)} /></label>
+          <button className="ghost">Siųsti mėnesio suvestinę buhalterijai</button>
+          {suvestine && <span className={suvestine === 'issiusta' ? 'muted' : 'over'}>{suvestine === 'issiusta' ? 'Suvestinė išsiųsta.' : 'Nepavyko išsiųsti: patikrinkite pašto nustatymus (ACCOUNTING_EMAIL).'}</span>}
+        </form>
+      )}
 
       {(approver || accounting) && (
         <div className="kpis">
@@ -48,7 +54,11 @@ export default async function Saskaitos() {
         <div className="tw"><table>
           <thead><tr><th>Įkėlė</th><th>Tiekėjas</th><th>Nr.</th><th className="r">Suma €</th><th>Apmokėti iki</th><th>Už ką</th><th>Failas</th><th>Būsena</th></tr></thead>
           <tbody>{list.map((r) => (
-            <tr key={r.id}><td>{who(r.uploaded_by)}</td><td>{r.supplier}</td><td>{r.number ?? '—'}</td><td className="r">{fe(r.amount_eur)}</td><td>{r.due_date ?? '—'}</td><td>{r.purpose ?? '—'}</td>
+            <tr key={r.id}><td>{who(r.uploaded_by)}</td><td>{r.supplier}{r.status === 'Pateikta' && r.comment && <div className="over">{r.comment}</div>}{approver && r.status === 'Pateikta' && (
+                <details className="inl"><summary>taisyti</summary><form action={fixInvoice} className="row"><input type="hidden" name="id" value={r.id} />
+                  <input name="supplier" defaultValue={r.supplier} /><input name="number" defaultValue={r.number ?? ''} placeholder="nr." style={{ width: 90 }} />
+                  <input name="amount_eur" defaultValue={r.amount_eur ?? ''} placeholder="€" style={{ width: 80 }} /><input type="date" name="due_date" defaultValue={r.due_date ?? ''} />
+                  <input name="purpose" defaultValue={r.purpose ?? ''} placeholder="už ką" /><button className="ghost">Išsaugoti</button></form></details>)}</td><td>{r.number ?? '—'}</td><td className="r">{fe(r.amount_eur)}</td><td>{r.due_date ?? '—'}</td><td>{r.purpose ?? '—'}</td>
               <td>{r.file_path ? <form action={openFile}><input type="hidden" name="path" value={r.file_path} /><button className="ghost" style={{ padding: '2px 8px' }}>Atidaryti</button></form> : '—'}</td>
               <td>
                 {approver && r.status === 'Pateikta' ? (

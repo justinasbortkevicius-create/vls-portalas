@@ -14,12 +14,12 @@ async function toDataUrl(file: File): Promise<string> {
   return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(file); });
 }
 
-export default function ReceiptInput() {
+export default function ReceiptInput({ label = 'Kvitai (nuotraukos arba PDF, galima kelis)', button = 'Įkelti ir nuskaityti' }: { label?: string; button?: string }) {
   const [files, setFiles] = useState<{ name: string; data: string }[]>([]);
   const [busy, setBusy] = useState(false);
   return (
     <>
-      <label>Kvitai (nuotraukos arba PDF, galima kelis)
+      <label>{label}
         <input type="file" multiple accept="image/*,application/pdf" onChange={async (e) => {
           setBusy(true);
           const list = [...(e.target.files ?? [])].filter((f) => f.size < 8_000_000).slice(0, 10);
@@ -28,7 +28,7 @@ export default function ReceiptInput() {
         }} />
       </label>
       {files.map((f, i) => (<span key={i}><input type="hidden" name="fname" value={f.name} /><input type="hidden" name="fdata" value={f.data} /></span>))}
-      <button disabled={busy || !files.length}>{busy ? 'Ruošiama…' : `Įkelti ir nuskaityti${files.length ? ` (${files.length})` : ''}`}</button>
+      <button disabled={busy || !files.length}>{busy ? 'Ruošiama…' : `${button}${files.length ? ` (${files.length})` : ''}`}</button>
     </>
   );
 }
