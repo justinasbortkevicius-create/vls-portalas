@@ -98,3 +98,19 @@ export async function commentTask(f: FormData) {
   await logAction('update', 'monday_deal_task', id, { status: changed ? status : undefined, comment: !!text });
   redirect(back(f));
 }
+
+/** Viena forma užduočiai: būsena, terminas, komentaras ir (nebūtina) tekstas / rezultatas / atsakingas → Monday. */
+export async function updateTaskAll(f: FormData) {
+  const me = await editor();
+  const id = String(f.get('id'));
+  const g = (k: string) => String(f.get(k) ?? '').trim();
+  const fields = { name: g('name') || g('o_name'), doneWhen: f.has('doneWhen') ? g('doneWhen') : g('o_doneWhen'), due: g('due'), ownerId: f.has('owner') ? g('owner') : g('o_owner'), risk: f.has('risk') ? g('risk') : g('o_risk') };
+  const changedFields = fields.name !== g('o_name') || fields.doneWhen !== g('o_doneWhen') || fields.due !== g('o_due') || fields.ownerId !== g('o_owner') || fields.risk !== g('o_risk');
+  if (changedFields) await updateDealTask(id, fields);
+  const status = g('status'), statusChanged = status !== g('o_status') && status in TASK_STATUS;
+  if (statusChanged) await setTaskStatus(id, status);
+  const comment = g('comment');
+  if (comment || statusChanged) await addDealNote(id, me.full_name ?? me.email, (statusChanged ? `[${TASK_STATUS[status]}] ` : '') + (comment || 'Būsena pakeista'));
+  await logAction('update', 'monday_deal_task', id, { fields: changedFields, status: statusChanged ? status : undefined, comment: !!comment });
+  redirect(back(f));
+}

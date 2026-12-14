@@ -7,7 +7,7 @@ import {
   loadDeals, mondayOf, salesAccess, STAGE_COLOR, TASK_STATUS, todayLT, weekRange, weekSnapshot,
   type Deal, type Kryptis, type SalesTask, type Snapshot,
 } from '@/lib/sales';
-import { addNote, addTask, commentTask, editTask, setSalesMember, toggleTask } from './actions';
+import { addNote, addTask, setSalesMember, toggleTask, updateTaskAll } from './actions';
 import { people, type Person } from '@/lib/timesheet';
 import PrintButton from '@/components/PrintButton';
 
@@ -79,111 +79,151 @@ export default async function Pardavimai({ searchParams }: { searchParams: Promi
   };
   const back = qs({});
 
-  const renderTask = (x: SalesTask) => (
-    <li key={x.id} className={`sl-task ${x.done ? 'done' : ''}`}>
-      {acc.edit ? (
-        <form action={toggleTask}>
-          <input type="hidden" name="id" value={x.id} /><input type="hidden" name="done" value={x.done ? '0' : '1'} /><input type="hidden" name="back" value={back} />
-          <button className={`sl-box ${x.done ? 'on' : ''}`} title={x.done ? 'Pažymėti kaip neatliktą' : 'Pažymėti kaip atliktą'}>{x.done ? '✓' : ''}</button>
-        </form>
-      ) : <span className={`sl-box ${x.done ? 'on' : ''}`}>{x.done ? '✓' : ''}</span>}
-      <div className="sl-tx">
-        <div className="sl-what">{x.name}</div>
-        {x.doneWhen && <div className="sl-dod"><b>Padaryta, kai:</b> {x.doneWhen}</div>}
-        <div className="sl-meta">
-          {x.done ? <span className="sl-date ok">atlikta {md(x.doneAt)}</span>
-            : x.due ? <span className={`sl-date ${late(x) ? 'late' : ''}`}>iki {md(x.due)}{late(x) ? ' · vėluoja' : ''}</span>
-            : <span className="sl-date none">be termino</span>}
-          {!x.done && x.status && <span className={`sl-st ${ST_CLASS[x.status] ?? ''}`}>{TASK_STATUS[x.status] ?? x.status}</span>}
-          {x.owner && <span className="muted">{x.owner}</span>}
-        </div>
-        {x.comments[0] && <div className="sl-cmt">💬 {x.comments[0].text} <span className="muted">– {x.comments[0].author}, {md(x.comments[0].at)}{x.comments.length > 1 ? ` · +${x.comments.length - 1}` : ''}</span></div>}
-        {x.risk && !x.done && <div className="sl-risk">⚠ {x.risk}</div>}
-        {acc.edit && (
-          <details className="sl-fix noprint">
-            <summary>💬 Komentaras / būsena</summary>
-            <form action={commentTask} className="sl-form">
-              <input type="hidden" name="id" value={x.id} /><input type="hidden" name="back" value={back} />
-              <textarea name="text" rows={2} placeholder="pvz. Klientas neatsakė, perskambinsiu 12-17" />
-              <div className="sl-frow">
-                <select name="status" defaultValue="keep">
-                  <option value="keep">Būsena nesikeičia</option>
-                  <option value="Working on it">Vykdoma</option>
-                  <option value="Stuck">Stringa / nepavyko</option>
-                  <option value="Done">Atlikta</option>
-                  <option value="">Nepradėta</option>
-                </select>
-                <button>Įrašyti į Monday</button>
-              </div>
-            </form>
-          </details>
-        )}
-        {!x.done && (() => {
-          const missing = [!x.doneWhen && 'kada laikysime padaryta', !x.due && 'terminas', !x.owner && 'atsakingas'].filter(Boolean) as string[];
-          if (!acc.edit) return missing.length ? <div className="sl-dod sl-warn">Trūksta: {missing.join(', ')}</div> : null;
-          return (
-            <details className={`sl-fix noprint ${missing.length ? 'need' : ''}`}>
-              <summary>{missing.length ? `Trūksta: ${missing.join(', ')} – patikslinti` : '✎ Keisti'}</summary>
-              <form action={editTask} className="sl-form">
-                <input type="hidden" name="id" value={x.id} /><input type="hidden" name="back" value={back} />
-                <label>Ką tiksliai padaryti<input name="name" required defaultValue={x.name} /></label>
-                <label>Padaryta, kai… (ką galėsime parodyti: laiškas, dokumentas, CRM įrašas)<input name="doneWhen" defaultValue={x.doneWhen} placeholder="pvz. KP išsiųstas ir įrašytas CRM" /></label>
+  const backFor = (o: string, t2 = '') => qs({ o, t: t2 });
+  const ownerDefault = (d: Deal) => ppl.find((p) => d.owner && (d.owner.toLowerCase().includes(p.email.toLowerCase()) || d.owner.includes(p.name)))?.id ?? '';
+  const missingOf = (x: SalesTask) => [!x.doneWhen && 'rezultatas', !x.due && 'terminas', !x.owner && 'atsakingas'].filter(Boolean) as string[];
+
+  // Viena užduotis: eilutė (varnelė + pavadinimas + terminas), paspaudus – detalės ir viena forma.
+  const renderTask = (x: SalesTask, dealId: string) => {
+    const miss = x.done ? [] : missingOf(x);
+    return (
+      <li key={x.id} className={`sl-task ${x.done ? 'done' : ''}`}>
+        {acc.edit ? (
+          <form action={toggleTask}>
+            <input type="hidden" name="id" value={x.id} /><input type="hidden" name="done" value={x.done ? '0' : '1'} /><input type="hidden" name="back" value={backFor(dealId)} />
+            <button className={`sl-box ${x.done ? 'on' : ''}`} title={x.done ? 'Pažymėti kaip neatliktą' : 'Pažymėti kaip atliktą'}>{x.done ? '✓' : ''}</button>
+          </form>
+        ) : <span className={`sl-box ${x.done ? 'on' : ''}`}>{x.done ? '✓' : ''}</span>}
+        <details className="sl-td" open={sp.t === x.id}>
+          <summary>
+            <span className="sl-what">{x.name}</span>
+            <span className="sl-meta">
+              {x.done ? <span className="sl-date ok">atlikta {md(x.doneAt)}</span>
+                : x.due ? <span className={`sl-date ${late(x) ? 'late' : ''}`}>{late(x) ? 'vėluoja · ' : ''}iki {md(x.due)}</span>
+                : <span className="sl-date none">be termino</span>}
+              {!x.done && x.status && <span className={`sl-st ${ST_CLASS[x.status] ?? ''}`}>{TASK_STATUS[x.status] ?? x.status}</span>}
+              {x.comments.length > 0 && <span className="sl-ic" title="Komentarai">💬 {x.comments.length}</span>}
+              {miss.length > 0 && <span className="sl-ic warn" title={`Trūksta: ${miss.join(', ')}`}>!</span>}
+            </span>
+          </summary>
+          <div className="sl-tbody">
+            <dl className="sl-dl">
+              <dt>Padaryta, kai</dt><dd>{x.doneWhen || <span className="sl-miss">neįrašyta</span>}</dd>
+              <dt>Atsakingas</dt><dd>{x.owner || <span className="sl-miss">nenurodytas</span>}</dd>
+              {x.risk && <><dt>Rizika</dt><dd className="sl-riskt">{x.risk}</dd></>}
+            </dl>
+            {x.comments.length > 0 && (
+              <div className="sl-cmts">{x.comments.slice(0, 3).map((c) => <div key={c.id} className="sl-cmt"><span className="muted">{md(c.at)} · {c.author}</span><br />{c.text}</div>)}</div>
+            )}
+            {acc.edit && (
+              <form action={updateTaskAll} className="sl-form sl-tform">
+                <input type="hidden" name="id" value={x.id} /><input type="hidden" name="back" value={backFor(dealId, x.id)} />
+                <input type="hidden" name="o_name" value={x.name} /><input type="hidden" name="o_doneWhen" value={x.doneWhen} /><input type="hidden" name="o_due" value={x.due} />
+                <input type="hidden" name="o_owner" value={x.ownerIds[0] ?? ''} /><input type="hidden" name="o_risk" value={x.risk} /><input type="hidden" name="o_status" value={x.status} />
                 <div className="sl-frow">
-                  <label>Terminas<input type="date" name="due" defaultValue={x.due && x.due >= today ? x.due : wk.fri} /></label>
-                  <label>Atsakingas<select name="owner" defaultValue={x.ownerIds[0] ?? ''}><option value="">—</option>{ppl.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+                  <label>Būsena<select name="status" defaultValue={x.status}>
+                    <option value="">Nepradėta</option><option value="Working on it">Vykdoma</option><option value="Stuck">Stringa / nepavyko</option><option value="Done">Atlikta</option>
+                  </select></label>
+                  <label>Terminas<input type="date" name="due" defaultValue={x.due} /></label>
                 </div>
-                <label>Rizika / nuo ko priklauso<input name="risk" defaultValue={x.risk} /></label>
-                <button>Išsaugoti į Monday</button>
+                <label>Komentaras<textarea name="comment" rows={2} placeholder="pvz. Klientas neatsakė, perskambinsiu 12-17" /></label>
+                <details className="sl-more"><summary>Keisti užduoties tekstą, rezultatą, atsakingą</summary>
+                  <label>Užduotis<input name="name" defaultValue={x.name} /></label>
+                  <label>Padaryta, kai<input name="doneWhen" defaultValue={x.doneWhen} placeholder="ką galėsime parodyti: laiškas, dokumentas, CRM įrašas" /></label>
+                  <label>Atsakingas<select name="owner" defaultValue={x.ownerIds[0] ?? ''}><option value="">—</option>{ppl.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+                  <label>Rizika / priklausomybė<input name="risk" defaultValue={x.risk} /></label>
+                </details>
+                <button>Išsaugoti</button>
               </form>
-            </details>
-          );
-        })()}
-      </div>
-    </li>
+            )}
+          </div>
+        </details>
+      </li>
+    );
+  };
+
+  const renderNewTask = (d: Deal) => acc.edit && (
+    <details className="sl-new noprint" open={sp.nauja === d.id}>
+      <summary>+ Nauja užduotis</summary>
+      <form action={addTask} className="sl-form">
+        <input type="hidden" name="id" value={d.id} /><input type="hidden" name="back" value={backFor(d.id)} />
+        <label>Ką tiksliai padaryti<input name="name" required placeholder="veiksmas + objektas, pvz. Išsiųsti KP v2 klientui" /></label>
+        <label>Padaryta, kai<input name="doneWhen" placeholder="pvz. KP išsiųstas, CRM įrašyta data" /></label>
+        <div className="sl-frow">
+          <label>Terminas<input type="date" name="due" defaultValue={wk.fri} /></label>
+          <label>Atsakingas<select name="owner" defaultValue={ownerDefault(d)}><option value="">—</option>{ppl.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        </div>
+        <button>Pridėti</button>
+      </form>
+    </details>
   );
 
+  const renderNotes = (d: Deal) => (
+    <details className="sl-new noprint">
+      <summary>Pastabos apie projektą{d.notes.length ? ` (${d.notes.length})` : ''}</summary>
+      {d.notes.slice(0, 4).map((x) => <div key={x.id} className={`sl-cmt ${x.weekly ? 'wk' : ''}`}><span className="muted">{md(x.at)} · {x.author}</span><br />{x.text}</div>)}
+      {acc.edit && (
+        <form action={addNote} className="sl-form">
+          <input type="hidden" name="id" value={d.id} /><input type="hidden" name="back" value={backFor(d.id)} /><input type="hidden" name="sav" value={mon} />
+          <textarea name="text" rows={2} required placeholder="Kas įvyko, ką sutarėme, kitas žingsnis" />
+          <div className="sl-frow">
+            <select name="kind" defaultValue="pastaba"><option value="pastaba">Pastaba</option><option value="savaites">Savaitės ataskaita</option></select>
+            <button>Įrašyti</button>
+          </div>
+        </form>
+      )}
+    </details>
+  );
+
+  // Projekto kortelė: suskleista – tik santrauka; išskleista – užduotys.
   const renderCard = (d: Deal) => {
     const ts = d.tasks.filter(visible).sort((a, b) => Number(a.done) - Number(b.done) || (a.due || '9999').localeCompare(b.due || '9999'));
     const w = ts.filter(weekly), wd = w.filter((x) => inWeek(x.doneAt)).length;
+    const open = ts.filter((x) => !x.done), lt = open.filter(late).length, stuck = open.filter((x) => x.status === 'Stuck').length;
+    const nextDue = open.map((x) => x.due).filter(Boolean).sort()[0];
     const ch = stageChange(d);
     const col = STAGE_COLOR[d.stage] ?? '#c4c4c4';
     return (
-      <section key={d.id} className="card sl-card">
-        <div className="sl-head">
-          <h3>{d.name}</h3>
-          {w.length > 0 && <span className={`sl-prog ${wd === w.length ? 'full' : ''}`}>{wd}/{w.length}</span>}
-        </div>
-        <div className="sl-chips">
-          {d.stage && <span className="sl-stage" style={{ background: `${col}33`, borderColor: col }}>{d.stage}</span>}
-          <span className={`sl-chip ${d.value == null ? 'na' : ''}`}>{d.value == null ? 'Vertė: nežinoma' : eur(d.value)}</span>
-          {d.area != null && <span className="sl-chip">{d.area.toLocaleString('lt-LT')} m²</span>}
-          <span className={`sl-chip ${d.delivery ? '' : 'na'}`}>Gamyba: {d.delivery || 'nežinoma'}</span>
-          {d.country && <span className="sl-chip">{d.country}</span>}
-          {d.code && <span className="sl-chip">{d.code}</span>}
-        </div>
-        {(d.renoStage || ch) && (
-          <div className="sl-sub">
-            {d.renoStage && <span>Projekto stadija: <b>{d.renoStage}</b>{d.renoHealth ? ` · ${d.renoHealth}` : ''}</span>}
-            {ch && <span className="sl-moved">Stadija šią savaitę: {ch}</span>}
+      <details key={d.id} className="card sl-card" open={sp.o === d.id || sp.atverti === '1'}>
+        <summary className="sl-sum">
+          <div className="sl-head">
+            <h3>{d.name}</h3>
+            <span className={`sl-prog ${w.length && wd === w.length ? 'full' : ''}`}>{w.length ? `${wd}/${w.length}` : '–'}</span>
           </div>
-        )}
-        {w.length > 0 && <div className="sl-bar"><div style={{ width: `${Math.round((wd / w.length) * 100)}%` }} /></div>}
-        {ts.length ? <ul className="sl-list">{ts.map((x) => renderTask(x))}</ul> : <p className="muted">Atvirų užduočių nėra.</p>}
-        {renderNotes(d, 2)}
-        {renderForms(d)}
-        <div className="sl-foot muted">{d.owner || 'Atsakingas nenurodytas'}</div>
-      </section>
+          <div className="sl-chips">
+            {d.stage && <span className="sl-stage" style={{ background: `${col}33`, borderColor: col }}>{d.stage}</span>}
+            <span className={`sl-chip ${d.value == null ? 'na' : ''}`}>{d.value == null ? 'vertė ?' : eur(d.value)}</span>
+            <span className={`sl-chip ${d.delivery ? '' : 'na'}`}>gamyba {d.delivery || '?'}</span>
+          </div>
+          <div className="sl-bar"><div style={{ width: `${w.length ? Math.round((wd / w.length) * 100) : 0}%` }} /></div>
+          <div className="sl-line">
+            <span>{open.length} užd.</span>
+            {lt > 0 && <span className="over">{lt} vėluoja</span>}
+            {stuck > 0 && <span className="over">{stuck} stringa</span>}
+            {nextDue && <span className="muted">artimiausias {md(nextDue)}</span>}
+            {ch && <span className="sl-moved">{ch}</span>}
+          </div>
+        </summary>
+        <div className="sl-body">
+          {(d.renoStage || d.country || d.code || d.area != null) && (
+            <div className="sl-sub">{[d.renoStage && `Projekto stadija: ${d.renoStage}${d.renoHealth ? ` · ${d.renoHealth}` : ''}`, d.country, d.code, d.area != null && `${d.area.toLocaleString('lt-LT')} m²`].filter(Boolean).join(' · ')}</div>
+          )}
+          {ts.length ? <ul className="sl-list">{ts.map((x) => renderTask(x, d.id))}</ul> : <p className="muted">Atvirų užduočių nėra.</p>}
+          <div className="sl-actions">{renderNewTask(d)}{renderNotes(d)}</div>
+          <div className="sl-foot muted">{d.owner || 'Atsakingas nenurodytas'}</div>
+        </div>
+      </details>
     );
   };
 
   const renderGeneral = (ds: Deal[]) => {
-    const ts = ds.flatMap((d) => d.tasks.filter(visible));
-    if (!ts.length) return null;
+    const items = ds.filter((d) => d.tasks.some(visible));
+    if (!items.length) return null;
     return (
-      <section className="card sl-general">
-        <h3>Bendros užduotys</h3>
-        <ul className="sl-list sl-gl">{ts.map((x) => renderTask(x))}</ul>
-      </section>
+      <details className="card sl-general" open={items.some((d) => sp.o === d.id)}>
+        <summary className="sl-sum"><h3>Bendros užduotys <span className="muted">· {items.reduce((n, d) => n + d.tasks.filter((x) => !x.done && visible(x)).length, 0)} atviros</span></h3></summary>
+        <ul className="sl-list sl-gl">{items.flatMap((d) => d.tasks.filter(visible).map((x) => renderTask(x, d.id)))}</ul>
+      </details>
     );
   };
 
@@ -199,7 +239,7 @@ export default async function Pardavimai({ searchParams }: { searchParams: Promi
       <div className="sl-section">
         <h2>{KRYPTIS[kr]} <span className="muted">· {act.length} projektai · šią savaitę atlikta {sd}/{sw.length} · {fe(act.reduce((s, d) => s + (d.value ?? 0), 0))}</span></h2>
         {renderGeneral(gen)}
-        <div className="sl-cols">{act.map((d) => renderCard(d))}</div>
+        <div className="sl-grid">{act.map((d) => renderCard(d))}</div>
         {idle.length > 0 && (
           <details className="inl"><summary>Pristabdyti, be atvirų užduočių ({idle.length})</summary>
             <table><tbody>{idle.map((d) => <tr key={d.id}><td>{d.name}</td><td>{d.stage || '—'}</td><td className="r">{d.value == null ? '—' : fe(d.value)}</td><td className="muted">{d.delivery || ''}</td></tr>)}</tbody></table>
@@ -209,44 +249,6 @@ export default async function Pardavimai({ searchParams }: { searchParams: Promi
     );
   };
 
-
-  const renderNotes = (d: Deal, n: number) => d.notes.length > 0 && (
-    <div className="sl-notes">
-      {d.notes.slice(0, n).map((x) => (
-        <div key={x.id} className={`sl-note ${x.weekly ? 'wk' : ''}`}><span className="muted">{md(x.at)} · {x.author}</span> {x.text}</div>
-      ))}
-      {d.notes.length > n && <span className="muted">+ dar {d.notes.length - n} Monday</span>}
-    </div>
-  );
-
-  const ownerDefault = (d: Deal) => ppl.find((p) => d.owner && (d.owner.toLowerCase().includes(p.email.toLowerCase()) || d.owner.includes(p.name)))?.id ?? '';
-  const renderForms = (d: Deal) => acc.edit && (
-    <div className="sl-forms noprint">
-      <details><summary className="sl-addbtn">+ Nauja užduotis</summary>
-        <form action={addTask} className="sl-form">
-          <input type="hidden" name="id" value={d.id} /><input type="hidden" name="back" value={back} />
-          <input name="name" required placeholder="Ką tiksliai padaryti (veiksmas + objektas)" />
-          <input name="doneWhen" placeholder="Padaryta, kai… (kaip patikrinsime)" />
-          <div className="sl-frow">
-            <input type="date" name="due" defaultValue={wk.fri} />
-            <select name="owner" defaultValue={ownerDefault(d)}><option value="">Atsakingas</option>{ppl.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-          </div>
-          <input name="risk" placeholder="Rizika / nuo ko priklauso (nebūtina)" />
-          <button>Pridėti į Monday</button>
-        </form>
-      </details>
-      <details><summary>✎ Pastaba</summary>
-        <form action={addNote} className="sl-form">
-          <input type="hidden" name="id" value={d.id} /><input type="hidden" name="back" value={back} /><input type="hidden" name="sav" value={mon} />
-          <textarea name="text" rows={3} required placeholder="Kas įvyko, ką sutarėme, kitas žingsnis" />
-          <div className="sl-frow">
-            <select name="kind" defaultValue="pastaba"><option value="pastaba">Pastaba</option><option value="savaites">Savaitės ataskaita</option></select>
-            <button>Įrašyti į Monday</button>
-          </div>
-        </form>
-      </details>
-    </div>
-  );
 
   // Penktadienio ataskaita: vienas objektas – viena eilutė.
   const weeklyNote = (d: Deal) => d.notes.find((x) => x.weekly && inWeek(x.at));
