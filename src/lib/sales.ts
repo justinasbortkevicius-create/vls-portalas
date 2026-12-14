@@ -27,7 +27,7 @@ export const STAGE_COLOR: Record<string, string> = {
 export type Kryptis = 'nauja' | 'reno';
 export type SalesTask = {
   id: string; name: string; owner: string; ownerIds: string[]; status: string; done: boolean; doneAt: string; due: string;
-  doneWhen: string; risk: string; createdAt: string;
+  doneWhen: string; risk: string; createdAt: string; comments: Note[];
 };
 export type Note = { id: string; text: string; at: string; author: string; weekly: boolean };
 export const WEEKLY_PREFIX = 'Savaitės ataskaita';
@@ -37,8 +37,9 @@ export type Deal = {
   code: string; area: number | null; dataState: string; renoStage: string; renoHealth: string; tasks: SalesTask[]; notes: Note[];
 };
 
+type Upd = { id: string; text_body: string; created_at: string; creator: { name: string } | null };
 type CV = { id: string; text: string | null; value: string | null; display_value?: string };
-type Raw = { id: string; name: string; created_at: string; group: { id: string; title: string }; column_values: CV[]; updates?: { id: string; text_body: string; created_at: string; creator: { name: string } | null }[]; subitems?: { id: string; name: string; created_at: string; column_values: CV[] }[] };
+type Raw = { id: string; name: string; created_at: string; group: { id: string; title: string }; column_values: CV[]; updates?: Upd[]; subitems?: { id: string; name: string; created_at: string; column_values: CV[]; updates?: Upd[] }[] };
 
 const t = (cv: CV[], id: string) => { const c = cv.find((x) => x.id === id); return (c?.display_value ?? c?.text ?? '') || ''; };
 const changedAt = (cv: CV[], id: string) => {
@@ -47,6 +48,12 @@ const changedAt = (cv: CV[], id: string) => {
 const ownerIdsOf = (cv: CV[]) => {
   try { return ((JSON.parse(cv.find((x) => x.id === T.owner)?.value ?? 'null')?.personsAndTeams ?? []) as { id: number; kind: string }[]).filter((p) => p.kind === 'person').map((p) => String(p.id)); } catch { return []; }
 };
+// Per portalą parašytos pastabos prasideda „Vardas (portalas):“ – rodomas tikrasis autorius.
+const toNote = (u: Upd): Note => {
+  const m = u.text_body.match(/^\s*([^:\n]{2,60}) \(portalas\):\s*/);
+  const text = (m ? u.text_body.slice(m[0].length) : u.text_body).trim();
+  return { id: u.id, text, at: u.created_at.slice(0, 10), author: m ? m[1] : (u.creator?.name ?? ''), weekly: text.startsWith(WEEKLY_PREFIX) };
+};
 const num = (s: string) => (s === '' ? null : Number(s));
 
 export async function loadDeals(): Promise<Deal[]> {
@@ -54,7 +61,7 @@ export async function loadDeals(): Promise<Deal[]> {
   const d = await gql<{ boards: { items_page: { items: Raw[] } }[] }>(
     `query($b:[ID!],$c:[String!],$tc:[String!]){ boards(ids:$b){ items_page(limit:500){ items{ id name created_at group{ id title }
       column_values(ids:$c){ id text value ... on MirrorValue { display_value } }
-      subitems{ id name created_at column_values(ids:$tc){ id text value } }
+      subitems{ id name created_at column_values(ids:$tc){ id text value } updates(limit:5){ id text_body created_at creator{ name } } }
       updates(limit:15){ id text_body created_at creator{ name } } } } } }`,
     { b: [DEALS_BOARD], c: cols, tc: tcols }, true,
   );
@@ -68,7 +75,7 @@ export async function loadDeals(): Promise<Deal[]> {
       return {
         id: s.id, name: s.name, owner: t(s.column_values, T.owner), ownerIds: ownerIdsOf(s.column_values), status, done: status === 'Done',
         doneAt: status === 'Done' ? changedAt(s.column_values, T.status) : '', due: t(s.column_values, T.due).slice(0, 10),
-        doneWhen: t(s.column_values, T.done), risk: t(s.column_values, T.risk), createdAt: s.created_at.slice(0, 10),
+        doneWhen: t(s.column_values, T.done), risk: t(s.column_values, T.risk), createdAt: s.created_at.slice(0, 10), comments: (s.updates ?? []).map(toNote),
       };
     });
     return {
@@ -76,14 +83,18 @@ export async function loadDeals(): Promise<Deal[]> {
       stage: t(cv, C.stage), stageChangedAt: changedAt(cv, C.stage), owner: t(cv, C.owner), value: num(t(cv, C.value)),
       country: t(cv, C.country), delivery: t(cv, C.delivery), code, area: num(t(cv, C.area)), dataState: t(cv, C.data),
       renoStage: t(cv, C.renoStage), renoHealth: t(cv, C.renoHealth), tasks,
-      notes: (i.updates ?? []).map((u) => {
-        // Per portalą parašytos pastabos prasideda „Vardas (portalas):“ – rodomas tikrasis autorius.
-        const m = u.text_body.match(/^\s*([^:\n]{2,60}) \(portalas\):\s*/);
-        const text = m ? u.text_body.slice(m[0].length) : u.text_body;
-        return { id: u.id, text: text.trim(), at: u.created_at.slice(0, 10), author: m ? m[1] : (u.creator?.name ?? ''), weekly: text.trim().startsWith(WEEKLY_PREFIX) };
-      }),
+      notes: (i.updates ?? []).map(toNote),
     } satisfies Deal;
   }).filter((x) => x.general || (!CLOSED_GROUPS.has(x.group) && !CLOSED_STAGES.has(x.stage)));
+}
+
+export const TASK_STATUS: Record<string, string> = { '': 'Nepradėta', 'Working on it': 'Vykdoma', 'Stuck': 'Stringa', 'Done': 'Atlikta' };
+/** Užduoties būsena Monday ('' – išvalyti). */
+export async function setTaskStatus(id: string, status: string) {
+  await gql(
+    `mutation($b:ID!,$i:ID!,$v:JSON!){ change_multiple_column_values(board_id:$b, item_id:$i, column_values:$v){ id } }`,
+    { b: DEAL_TASKS_BOARD, i: id, v: JSON.stringify({ [T.status]: status ? { label: status } : null }) }, true,
+  );
 }
 
 /** Užduoties pažymėjimas atlikta / neatlikta Monday. */

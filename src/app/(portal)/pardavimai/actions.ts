@@ -2,7 +2,7 @@
 import { redirect } from 'next/navigation';
 import { getMe, logAction } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
-import { addDealNote, createDealTask, updateDealTask, salesAccess, setTaskDone, WEEKLY_PREFIX } from '@/lib/sales';
+import { addDealNote, createDealTask, updateDealTask, setTaskStatus, TASK_STATUS, salesAccess, setTaskDone, WEEKLY_PREFIX } from '@/lib/sales';
 
 const back = (f: FormData) => String(f.get('back') || '/pardavimai');
 
@@ -79,5 +79,21 @@ export async function editTask(f: FormData) {
     });
     await logAction('update', 'monday_deal_task', id, { edit: true });
   }
+  redirect(back(f));
+}
+
+/** Užduoties komentaras ir (ar) būsenos keitimas → Monday (update prie užduoties + Status). */
+export async function commentTask(f: FormData) {
+  const me = await editor();
+  const id = String(f.get('id'));
+  const text = String(f.get('text') ?? '').trim();
+  const status = String(f.get('status') ?? 'keep');
+  const changed = status !== 'keep' && status in TASK_STATUS;
+  if (changed) await setTaskStatus(id, status);
+  if (text || changed) {
+    const prefix = changed ? `[${TASK_STATUS[status]}] ` : '';
+    await addDealNote(id, me.full_name ?? me.email, prefix + (text || 'Būsena pakeista'));
+  }
+  await logAction('update', 'monday_deal_task', id, { status: changed ? status : undefined, comment: !!text });
   redirect(back(f));
 }

@@ -4,15 +4,17 @@ import { getMe, logAction } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { fe } from '@/lib/format';
 import {
-  loadDeals, mondayOf, salesAccess, STAGE_COLOR, todayLT, weekRange, weekSnapshot,
+  loadDeals, mondayOf, salesAccess, STAGE_COLOR, TASK_STATUS, todayLT, weekRange, weekSnapshot,
   type Deal, type Kryptis, type SalesTask, type Snapshot,
 } from '@/lib/sales';
-import { addNote, addTask, editTask, setSalesMember, toggleTask } from './actions';
+import { addNote, addTask, commentTask, editTask, setSalesMember, toggleTask } from './actions';
 import { people, type Person } from '@/lib/timesheet';
 import PrintButton from '@/components/PrintButton';
 
 const KRYPTIS: Record<Kryptis, string> = { nauja: 'Nauja statyba', reno: 'Renovacija' };
 const md = (iso: string) => (iso ? iso.slice(5) : '');
+const eur = (v: number) => `${Math.round(v).toLocaleString('lt-LT')} €`;
+const ST_CLASS: Record<string, string> = { 'Working on it': 'run', Stuck: 'stuck', Done: 'ok' };
 
 export default async function Pardavimai({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await getMe();
@@ -92,9 +94,30 @@ export default async function Pardavimai({ searchParams }: { searchParams: Promi
           {x.done ? <span className="sl-date ok">atlikta {md(x.doneAt)}</span>
             : x.due ? <span className={`sl-date ${late(x) ? 'late' : ''}`}>iki {md(x.due)}{late(x) ? ' · vėluoja' : ''}</span>
             : <span className="sl-date none">be termino</span>}
+          {!x.done && x.status && <span className={`sl-st ${ST_CLASS[x.status] ?? ''}`}>{TASK_STATUS[x.status] ?? x.status}</span>}
           {x.owner && <span className="muted">{x.owner}</span>}
         </div>
+        {x.comments[0] && <div className="sl-cmt">💬 {x.comments[0].text} <span className="muted">– {x.comments[0].author}, {md(x.comments[0].at)}{x.comments.length > 1 ? ` · +${x.comments.length - 1}` : ''}</span></div>}
         {x.risk && !x.done && <div className="sl-risk">⚠ {x.risk}</div>}
+        {acc.edit && (
+          <details className="sl-fix noprint">
+            <summary>💬 Komentaras / būsena</summary>
+            <form action={commentTask} className="sl-form">
+              <input type="hidden" name="id" value={x.id} /><input type="hidden" name="back" value={back} />
+              <textarea name="text" rows={2} placeholder="pvz. Klientas neatsakė, perskambinsiu 12-17" />
+              <div className="sl-frow">
+                <select name="status" defaultValue="keep">
+                  <option value="keep">Būsena nesikeičia</option>
+                  <option value="Working on it">Vykdoma</option>
+                  <option value="Stuck">Stringa / nepavyko</option>
+                  <option value="Done">Atlikta</option>
+                  <option value="">Nepradėta</option>
+                </select>
+                <button>Įrašyti į Monday</button>
+              </div>
+            </form>
+          </details>
+        )}
         {!x.done && (() => {
           const missing = [!x.doneWhen && 'kada laikysime padaryta', !x.due && 'terminas', !x.owner && 'atsakingas'].filter(Boolean) as string[];
           if (!acc.edit) return missing.length ? <div className="sl-dod sl-warn">Trūksta: {missing.join(', ')}</div> : null;
@@ -132,7 +155,7 @@ export default async function Pardavimai({ searchParams }: { searchParams: Promi
         </div>
         <div className="sl-chips">
           {d.stage && <span className="sl-stage" style={{ background: `${col}33`, borderColor: col }}>{d.stage}</span>}
-          <span className={`sl-chip ${d.value == null ? 'na' : ''}`}>{d.value == null ? 'Vertė: nežinoma' : fe(d.value)}</span>
+          <span className={`sl-chip ${d.value == null ? 'na' : ''}`}>{d.value == null ? 'Vertė: nežinoma' : eur(d.value)}</span>
           {d.area != null && <span className="sl-chip">{d.area.toLocaleString('lt-LT')} m²</span>}
           <span className={`sl-chip ${d.delivery ? '' : 'na'}`}>Gamyba: {d.delivery || 'nežinoma'}</span>
           {d.country && <span className="sl-chip">{d.country}</span>}
@@ -199,7 +222,7 @@ export default async function Pardavimai({ searchParams }: { searchParams: Promi
   const ownerDefault = (d: Deal) => ppl.find((p) => d.owner && (d.owner.toLowerCase().includes(p.email.toLowerCase()) || d.owner.includes(p.name)))?.id ?? '';
   const renderForms = (d: Deal) => acc.edit && (
     <div className="sl-forms noprint">
-      <details><summary>+ Užduotis</summary>
+      <details><summary className="sl-addbtn">+ Nauja užduotis</summary>
         <form action={addTask} className="sl-form">
           <input type="hidden" name="id" value={d.id} /><input type="hidden" name="back" value={back} />
           <input name="name" required placeholder="Ką tiksliai padaryti (veiksmas + objektas)" />
