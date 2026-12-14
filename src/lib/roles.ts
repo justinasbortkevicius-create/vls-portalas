@@ -27,6 +27,8 @@ export const PAGES: PageDef[] = [
   { href: '/atostogos', title: 'Atostogų planas', roles: ['owner', 'hr', 'manager', 'employee', 'accounting', 'facility_admin'], ready: true, description: 'Metinis atostogų planas: kiekvienas pildo savo, pavaduojantis, suvestinė ir konfliktai.' },
   { href: '/hr', title: 'HR ir atostogos', roles: ['owner', 'hr', 'manager', 'employee', 'accounting'], ready: true, description: 'Atostogų prašymai, darbuotojai.' },
   { href: '/saskaitos', title: 'Sąskaitos apmokėjimui', roles: ['owner', 'manager', 'hr', 'employee', 'accounting', 'facility_admin'], ready: true, description: 'Įkelk sąskaitą, vadovas patvirtina, buhalterija apmoka.' },
+  { href: '/pagalba', title: 'Pranešti apie bėdą', roles: ['owner', 'facility_admin', 'manager', 'hr', 'employee', 'accounting'], ready: true, description: 'Ko trūksta ar kas sugedo: kava, baldai, kompiuteris, patalpos. Administratorius nukreipia ir praneša.' },
+  { href: '/administravimas', title: 'Administravimas', roles: ['owner', 'facility_admin'], ready: true, description: 'Administratoriaus darbai, prašymai, inventorius, tiekėjai ir kontaktai, paštas.' },
   { href: '/admin', title: 'Vartotojai ir prieigos', roles: ['owner', 'facility_admin'], ready: true, description: 'Kvietimai, rolės, veiksmų žurnalas.' },
 ];
 

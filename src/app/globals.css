@@ -40,3 +40,7 @@ button.ghost{background:transparent;color:var(--fg);border-color:var(--line)}
 .notice{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);padding:10px 14px;border-radius:var(--r);font-size:14px}
 @media (max-width:800px){.shell{grid-template-columns:1fr}.side{border-right:0;border-bottom:1px solid var(--line)}.main{padding:18px}}
 @media print{.side,.noprint{display:none!important}.shell{display:block}.card{border:0;padding:0}}
+.subnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.subnav a{padding:5px 11px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:13px;text-decoration:none;color:var(--fg)}
+.subnav a:hover{border-color:var(--accent)}
+details.inl summary{cursor:pointer;color:var(--accent);font-size:13px}
