@@ -62,6 +62,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
         <p className="muted">Visi darbuotojai iš Monday ir portalo. Rolė nustato, ką žmogus mato pagal nutylėjimą; savininkas gali kiekvienam pažymėti tik konkrečias skiltis (pvz. tik „Pardavimai“).</p>
       </div>
 
+      {sp.klaida && <div className="notice" style={{ borderLeftColor: 'var(--bad)' }}>{sp.klaida}</div>}
+      {sp.ok && <div className="notice">{sp.ok}</div>}
       <nav className="subnav">{Object.entries(FILTERS).map(([k, v]) => <Link key={k} href={k === 'visi' ? '/admin' : `/admin?f=${k}`} style={f === k ? { borderColor: 'var(--accent)' } : undefined}>{v} ({count[k as keyof typeof count]})</Link>)}</nav>
 
       <div className="adm-list">

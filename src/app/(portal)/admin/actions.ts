@@ -1,5 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { createServiceClient } from '@/lib/supabase/server';
 import { getMe, logAction } from '@/lib/session';
 import { PAGES, type Role } from '@/lib/roles';
@@ -12,15 +13,20 @@ export async function invite(f: FormData) {
   const me = await getMe();
   const role = String(f.get('role')) as Role;
   const email = String(f.get('email') ?? '').trim().toLowerCase();
-  if (!me || !allowedRoles(me.role).includes(role) || !email) throw new Error('Neleidžiama');
+  if (!me || !allowedRoles(me.role).includes(role) || !email) redirect(`/admin?klaida=${encodeURIComponent('Neleidžiama kviesti su šia role')}`);
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) redirect(`/admin?klaida=${encodeURIComponent('Cloudflare nenustatytas SUPABASE_SERVICE_ROLE_KEY – kvietimų siųsti negalima')}`);
   const admin = createServiceClient();
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { data: { full_name: String(f.get('full_name') ?? '').trim() || email } });
-  if (error) throw new Error(error.message);
+  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
+    data: { full_name: String(f.get('full_name') ?? '').trim() || email },
+  });
+  // Klaida rodoma puslapyje (ne bendras „server error“), kad būtų aišku, ką taisyti.
+  if (error || !data?.user) redirect(`/admin?klaida=${encodeURIComponent(`Kvietimas neišsiųstas (${email}): ${error?.message ?? 'nežinoma klaida'}`)}`);
   await admin.from('profiles').update({ role }).eq('id', data.user.id);
   const pages = f.getAll('page').map(String).filter((h) => PAGES.some((p) => p.href === h));
   if (me.role === 'owner' && pages.length) await admin.from('user_pages').upsert({ user_id: data.user.id, pages, updated_by: me.id });
   await logAction('invite', 'profiles', data.user.id, { email, role, pages });
   revalidatePath('/admin');
+  redirect(`/admin?ok=${encodeURIComponent(`Kvietimas išsiųstas: ${email}`)}`);
 }
 
 export async function setRole(f: FormData) {
@@ -53,7 +59,10 @@ export async function setPages(f: FormData) {
   const pages = f.getAll('page').map(String).filter((h) => PAGES.some((p) => p.href === h));
   const admin = createServiceClient();
   if (f.get('mode') === 'role' || !pages.length) await admin.from('user_pages').delete().eq('user_id', id);
-  else await admin.from('user_pages').upsert({ user_id: id, pages, updated_by: me.id, updated_at: new Date().toISOString() });
+  else {
+    const { error } = await admin.from('user_pages').upsert({ user_id: id, pages, updated_by: me.id, updated_at: new Date().toISOString() });
+    if (error) redirect(`/admin?klaida=${encodeURIComponent(`Skiltys neišsaugotos: ${error.message}. Ar paleista migracija 0008_pardavimai.sql?`)}`);
+  }
   await logAction('update', 'user_pages', id, { pages: f.get('mode') === 'role' ? 'pagal rolę' : pages });
   revalidatePath('/admin');
 }
