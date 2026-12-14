@@ -4,7 +4,7 @@ import { getMe } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { PAGES, ROLE_LABEL } from '@/lib/roles';
 import { signOut } from './actions';
-import { isSalesMember } from '@/lib/sales';
+import { salesMembership } from '@/lib/sales';
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const me = await getMe();
@@ -13,8 +13,10 @@ export default async function PortalLayout({ children }: { children: React.React
   const fleetAll = ['owner', 'facility_admin', 'accounting'].includes(me.role);
   const hasCar = fleetAll || !!(await (await createClient()).from('vehicle_users').select('vehicle_id', { count: 'exact', head: true }).eq('user_id', me.id)).count;
   // Pardavimai: be rolių owner / manager / shareholder – ir tiems, kam savininkas suteikė prieigą (sales_members).
-  const sales = ['owner', 'manager', 'shareholder'].includes(me.role) || await isSalesMember(me.id);
-  const pages = PAGES.filter((p) => (p.roles.includes(me.role) || (p.href === '/pardavimai' && sales)) && (p.href !== '/kuras' || hasCar));
+  const sm = me.role === 'owner' ? { member: false, only: false } : await salesMembership(me.id);
+  const sales = ['owner', 'manager', 'shareholder'].includes(me.role) || sm.member;
+  const pages = sm.only ? PAGES.filter((p) => p.href === '/pardavimai')
+    : PAGES.filter((p) => (p.roles.includes(me.role) || (p.href === '/pardavimai' && sales)) && (p.href !== '/kuras' || hasCar));
   return (
     <div className="shell">
       <nav className="side">

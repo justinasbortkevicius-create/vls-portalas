@@ -138,9 +138,14 @@ export const mondayOf = (iso: string) => { const d = new Date(iso + 'T12:00:00Z'
 export const weekRange = (monday: string) => ({ from: monday, to: addDays(monday, 6), fri: addDays(monday, 4), prev: addDays(monday, -7), next: addDays(monday, 7) });
 
 // ---------- Prieiga ----------
+/** Pardavimų prieiga iš sales_members: member – gali matyti / žymėti; only – mato TIK Pardavimus. */
+export async function salesMembership(userId: string): Promise<{ member: boolean; only: boolean }> {
+  const { data, error } = await (await createClient()).from('sales_members').select('only_sales').eq('user_id', userId).maybeSingle();
+  if (error || !data) return { member: false, only: false };
+  return { member: true, only: !!(data as { only_sales: boolean }).only_sales };
+}
 export async function isSalesMember(userId: string): Promise<boolean> {
-  const { data, error } = await (await createClient()).from('sales_members').select('user_id').eq('user_id', userId).maybeSingle();
-  return !error && !!data;
+  return (await salesMembership(userId)).member;
 }
 export async function salesAccess(me: Me) {
   const viewer = ['owner', 'manager', 'shareholder'].includes(me.role);

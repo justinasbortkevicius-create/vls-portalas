@@ -666,8 +666,10 @@ where not exists (select 1 from suppliers);
 create table if not exists sales_members (
   user_id uuid primary key references auth.users on delete cascade,
   added_by uuid references auth.users default auth.uid(),
-  added_at timestamptz not null default now()
+  added_at timestamptz not null default now(),
+  only_sales boolean not null default true   -- true: po prisijungimo mato TIK Pardavimų skiltį
 );
+alter table sales_members add column if not exists only_sales boolean not null default true;
 
 -- 2. Savaitės pradžios būsena (sandorių stadijos, vertės, užduočių būsenos) – su ja lyginama penktadienį
 create table if not exists sales_snapshots (

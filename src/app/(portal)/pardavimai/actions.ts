@@ -26,7 +26,8 @@ export async function setSalesMember(f: FormData) {
   const userId = String(f.get('user'));
   const sb = await createClient();
   if (f.get('remove') === '1') await sb.from('sales_members').delete().eq('user_id', userId);
-  else await sb.from('sales_members').insert({ user_id: userId });
+  else if (f.has('only')) await sb.from('sales_members').update({ only_sales: f.get('only') === '1' }).eq('user_id', userId);
+  else await sb.from('sales_members').insert({ user_id: userId, only_sales: true });
   await logAction('update', 'sales_members', userId, { remove: f.get('remove') === '1' });
   redirect('/pardavimai?prieiga=1');
 }

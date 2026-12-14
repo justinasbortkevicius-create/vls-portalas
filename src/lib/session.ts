@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from './supabase/server';
 import { canSee, type Role } from './roles';
+import { salesMembership } from './sales';
 
 export type Me = { id: string; email: string; full_name: string | null; role: Role };
 
@@ -17,6 +18,8 @@ export async function getMe(): Promise<Me | null> {
 export async function requirePage(href: string): Promise<Me> {
   const me = await getMe();
   if (!me) redirect('/login');
+  // Vadybininkas su „tik Pardavimai“ prieiga kitų skilčių nemato.
+  if (me.role !== 'owner' && href !== '/pardavimai' && (await salesMembership(me.id)).only) redirect('/pardavimai');
   if (!canSee(me.role, href)) redirect('/?be-teisiu=1');
   await logAction('view', href);
   return me;
