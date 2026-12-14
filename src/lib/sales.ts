@@ -1,0 +1,120 @@
+import 'server-only';
+import { gql } from './monday';
+import { createClient } from './supabase/server';
+import type { Me } from './session';
+
+// Monday CRM: Deals lenta ir jos užduotys (subitems).
+export const DEALS_BOARD = 5106703065;
+export const DEAL_TASKS_BOARD = 5106703070;
+const C = {
+  stage: 'deal_stage', owner: 'deal_owner', value: 'deal_value', country: 'dropdown_mm8gkdrh', delivery: 'text_mm8gr1rp',
+  code: 'text_mm8gpt5j', direction: 'dropdown_mm8g29rw', area: 'numeric_mm8gae75', data: 'color_mm8gn6v',
+  renoStage: 'lookup_mm8ggfpn', renoHealth: 'lookup_mm8gx440',
+} as const;
+const T = { owner: 'person', status: 'status', due: 'date0', done: 'text_mma1kvyr', risk: 'text_mma12qxd' } as const;
+
+const RENO_GROUPS = new Set(['group_mm8ggv8x', 'group_mm92nfz7']);
+const GENERAL_GROUP = 'group_mma1zhyd'; // „Nauja statyba – užduotys“: bendros užduotys, ne sandoriai
+const CLOSED_GROUPS = new Set(['closed', 'group_mm8gtpxp']);
+const CLOSED_STAGES = new Set(['Laimėta', 'Prarasta']);
+
+export const STAGE_COLOR: Record<string, string> = {
+  'Dėl projektavimo': '#5559df', 'Go / No-go': '#ff6d3b', 'Kainos vertinimas': '#579bfc', 'KP pateiktas': '#66ccff',
+  'Derybos': '#4eccc6', 'Laimėta': '#00c875', 'Prarasta': '#df2f4a', 'Pristabdyta': '#ffcb00',
+  'Projektavimo ir rangos pirkimas': '#9cd326', 'Prišprojektiniai pasiūlymai': '#cab641',
+};
+
+export type Kryptis = 'nauja' | 'reno';
+export type SalesTask = {
+  id: string; name: string; owner: string; status: string; done: boolean; doneAt: string; due: string;
+  doneWhen: string; risk: string; createdAt: string;
+};
+export type Deal = {
+  id: string; name: string; group: string; kryptis: Kryptis; general: boolean;
+  stage: string; stageChangedAt: string; owner: string; value: number | null; country: string; delivery: string;
+  code: string; area: number | null; dataState: string; renoStage: string; renoHealth: string; tasks: SalesTask[];
+};
+
+type CV = { id: string; text: string | null; value: string | null; display_value?: string };
+type Raw = { id: string; name: string; created_at: string; group: { id: string; title: string }; column_values: CV[]; subitems?: { id: string; name: string; created_at: string; column_values: CV[] }[] };
+
+const t = (cv: CV[], id: string) => { const c = cv.find((x) => x.id === id); return (c?.display_value ?? c?.text ?? '') || ''; };
+const changedAt = (cv: CV[], id: string) => {
+  try { return String(JSON.parse(cv.find((x) => x.id === id)?.value ?? 'null')?.changed_at ?? '').slice(0, 10); } catch { return ''; }
+};
+const num = (s: string) => (s === '' ? null : Number(s));
+
+export async function loadDeals(): Promise<Deal[]> {
+  const cols = Object.values(C), tcols = Object.values(T);
+  const d = await gql<{ boards: { items_page: { items: Raw[] } }[] }>(
+    `query($b:[ID!],$c:[String!],$tc:[String!]){ boards(ids:$b){ items_page(limit:500){ items{ id name created_at group{ id title }
+      column_values(ids:$c){ id text value ... on MirrorValue { display_value } }
+      subitems{ id name created_at column_values(ids:$tc){ id text value } } } } } }`,
+    { b: [DEALS_BOARD], c: cols, tc: tcols }, true,
+  );
+  const items = d.boards[0]?.items_page.items ?? [];
+  return items.map((i) => {
+    const cv = i.column_values;
+    const code = t(cv, C.code), dir = t(cv, C.direction);
+    const reno = dir === 'Renovacija' || RENO_GROUPS.has(i.group.id) || /^(R\d|RMR|DUS)/.test(code);
+    const tasks: SalesTask[] = (i.subitems ?? []).map((s) => {
+      const status = t(s.column_values, T.status);
+      return {
+        id: s.id, name: s.name, owner: t(s.column_values, T.owner), status, done: status === 'Done',
+        doneAt: status === 'Done' ? changedAt(s.column_values, T.status) : '', due: t(s.column_values, T.due).slice(0, 10),
+        doneWhen: t(s.column_values, T.done), risk: t(s.column_values, T.risk), createdAt: s.created_at.slice(0, 10),
+      };
+    });
+    return {
+      id: i.id, name: i.name, group: i.group.id, kryptis: reno ? 'reno' : 'nauja', general: i.group.id === GENERAL_GROUP,
+      stage: t(cv, C.stage), stageChangedAt: changedAt(cv, C.stage), owner: t(cv, C.owner), value: num(t(cv, C.value)),
+      country: t(cv, C.country), delivery: t(cv, C.delivery), code, area: num(t(cv, C.area)), dataState: t(cv, C.data),
+      renoStage: t(cv, C.renoStage), renoHealth: t(cv, C.renoHealth), tasks,
+    } satisfies Deal;
+  }).filter((x) => x.general || (!CLOSED_GROUPS.has(x.group) && !CLOSED_STAGES.has(x.stage)));
+}
+
+/** Užduoties pažymėjimas atlikta / neatlikta Monday. */
+export async function setTaskDone(id: string, done: boolean) {
+  await gql(
+    `mutation($b:ID!,$i:ID!,$v:JSON!){ change_multiple_column_values(board_id:$b, item_id:$i, column_values:$v){ id } }`,
+    { b: DEAL_TASKS_BOARD, i: id, v: JSON.stringify({ [T.status]: { label: done ? 'Done' : 'Working on it' } }) }, true,
+  );
+}
+
+// ---------- Savaitės ----------
+/** Šiandiena Lietuvos laiku (YYYY-MM-DD). */
+export const todayLT = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vilnius' }).format(new Date());
+const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const mondayOf = (iso: string) => { const d = new Date(iso + 'T12:00:00Z'); return addDays(iso, -((d.getUTCDay() + 6) % 7)); };
+export const weekRange = (monday: string) => ({ from: monday, to: addDays(monday, 6), fri: addDays(monday, 4), prev: addDays(monday, -7), next: addDays(monday, 7) });
+
+// ---------- Prieiga ----------
+export async function isSalesMember(userId: string): Promise<boolean> {
+  const { data, error } = await (await createClient()).from('sales_members').select('user_id').eq('user_id', userId).maybeSingle();
+  return !error && !!data;
+}
+export async function salesAccess(me: Me) {
+  const viewer = ['owner', 'manager', 'shareholder'].includes(me.role);
+  const member = viewer && me.role !== 'shareholder' ? false : await isSalesMember(me.id);
+  return { see: viewer || member, edit: me.role === 'owner' || me.role === 'manager' || member };
+}
+
+// ---------- Momentinė kopija (savaitės pradžia) ----------
+export type Snapshot = { taken_at: string; data: { deals: Record<string, { stage: string; value: number | null }>; tasks: Record<string, { done: boolean }> } };
+export function toSnapshot(deals: Deal[]): Snapshot['data'] {
+  const out: Snapshot['data'] = { deals: {}, tasks: {} };
+  deals.forEach((d) => { out.deals[d.id] = { stage: d.stage, value: d.value }; d.tasks.forEach((x) => { out.tasks[x.id] = { done: x.done }; }); });
+  return out;
+}
+/** Grąžina savaitės kopiją; einamai savaitei – sukuria, jei dar nėra. null – lentelė dar nesukurta (migracija nepaleista). */
+export async function weekSnapshot(monday: string, deals: Deal[], isCurrent: boolean): Promise<Snapshot | null | 'missing-table'> {
+  const sb = await createClient();
+  const { data, error } = await sb.from('sales_snapshots').select('taken_at,data').eq('week', monday).maybeSingle();
+  if (error) return 'missing-table';
+  if (data) return data as Snapshot;
+  if (!isCurrent) return null;
+  const row = { week: monday, data: toSnapshot(deals) };
+  const ins = await sb.from('sales_snapshots').insert(row).select('taken_at,data').maybeSingle();
+  return ins.error ? null : (ins.data as Snapshot);
+}

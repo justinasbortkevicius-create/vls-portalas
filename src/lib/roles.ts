@@ -19,7 +19,7 @@ export const PAGES: PageDef[] = [
   { href: '/laikas', title: 'Mano valandos', roles: ['owner', 'manager', 'hr', 'employee', 'facility_admin'], ready: true, description: 'Savaitės valandų pildymas (kaip My Hours), įrašoma į Monday.' },
   { href: '/projektai', title: 'Projektai ir biudžetai', roles: ['owner', 'manager', 'shareholder'], ready: true, description: 'Projektai, užduotys, biudžetas prieš faktą (val. ir EUR).' },
   { href: '/uzduotys', title: 'Užduotys ir terminai', roles: ['owner', 'manager'], ready: true, description: 'Visos Monday užduotys: terminai, būsenos, valandos, bet kokiu pjūviu.' },
-  { href: '/pardavimai', title: 'Pardavimai', roles: ['owner', 'manager', 'shareholder'], ready: false, description: 'Leads, Deals, pasiūlymai.' },
+  { href: '/pardavimai', title: 'Pardavimai', roles: ['owner', 'manager', 'shareholder'], ready: true, description: 'Savaitės užduotys pagal objektus (nauja statyba ir renovacija), progresas, CRM iš Monday.' },
   { href: '/finansai', title: 'Finansai ir biudžetas', roles: ['owner', 'shareholder'], ready: false, description: 'Biudžetas prieš faktą.' },
   { href: '/scenarijai', title: 'Scenarijai', roles: ['owner', 'shareholder'], ready: true, description: 'Trys SOLO Design ir SOLO Prefab veiklos scenarijai: kas ką daro, žmonės ir pinigai.' },
   { href: '/ukis', title: 'Ūkis ir biuras', roles: ['owner', 'facility_admin', 'manager', 'hr', 'employee', 'accounting'], ready: true, description: 'Ūkio sutartys, tiekėjai, užsakymai (kava ir kt.).' },
