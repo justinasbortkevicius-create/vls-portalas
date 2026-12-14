@@ -88,3 +88,18 @@ details.inl summary{cursor:pointer;color:var(--accent);font-size:13px}
 .sl-date.late{color:var(--bad)}.sl-date.ok{color:var(--ok)}.sl-date.none{color:var(--muted);font-weight:400}
 .sl-risk{font-size:12px;color:#a86b00;margin-top:3px}
 .sl-foot{margin-top:6px;font-size:12px}
+.sl-notes{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.sl-note{font-size:12px;background:var(--bg);border-radius:6px;padding:5px 8px;white-space:pre-line}
+.sl-note.wk{border-left:3px solid var(--accent)}
+.sl-forms{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12.5px}
+.sl-forms details{flex:0 0 auto}.sl-forms details[open]{flex:1 1 100%}
+.sl-forms summary{cursor:pointer;color:var(--accent)}
+.sl-form{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.sl-form input,.sl-form select,.sl-form textarea{font-size:13px;padding:5px 7px;width:100%}
+.sl-form button{align-self:flex-start;padding:4px 12px;font-size:13px}
+.sl-frow{display:flex;gap:6px;align-items:center}
+.sl-rep td{font-size:12.5px}
+.sl-rep td:first-child{min-width:180px}
+.sl-ul{margin:0;padding-left:14px}.sl-ul li{margin:1px 0}
+.sl-ul.over li{color:var(--bad)}
+@media print{.sl-rep td{font-size:10.5px}.sl-forms,.sl-week{display:none!important}}

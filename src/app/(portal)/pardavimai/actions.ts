@@ -2,7 +2,7 @@
 import { redirect } from 'next/navigation';
 import { getMe, logAction } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
-import { salesAccess, setTaskDone } from '@/lib/sales';
+import { addDealNote, createDealTask, salesAccess, setTaskDone, WEEKLY_PREFIX } from '@/lib/sales';
 
 const back = (f: FormData) => String(f.get('back') || '/pardavimai');
 
@@ -29,4 +29,40 @@ export async function setSalesMember(f: FormData) {
   else await sb.from('sales_members').insert({ user_id: userId });
   await logAction('update', 'sales_members', userId, { remove: f.get('remove') === '1' });
   redirect('/pardavimai?prieiga=1');
+}
+
+async function editor() {
+  const me = await getMe();
+  if (!me) redirect('/login');
+  if (!(await salesAccess(me)).edit) redirect('/pardavimai?klaida=teises');
+  return me;
+}
+
+/** Pastaba arba savaitės ataskaita apie objektą → Monday update. */
+export async function addNote(f: FormData) {
+  const me = await editor();
+  const id = String(f.get('id'));
+  const raw = String(f.get('text') ?? '').trim();
+  if (raw) {
+    const weekly = f.get('kind') === 'savaites';
+    const text = weekly ? `${WEEKLY_PREFIX} (${String(f.get('sav') ?? '')}): ${raw}` : raw;
+    await addDealNote(id, me.full_name ?? me.email, text);
+    await logAction('create', 'monday_deal_update', id, { weekly });
+  }
+  redirect(back(f));
+}
+
+/** Nauja SMART užduotis objektui (pirmadienio planavimas) → Monday subitem. */
+export async function addTask(f: FormData) {
+  await editor();
+  const id = String(f.get('id'));
+  const name = String(f.get('name') ?? '').trim();
+  if (name) {
+    await createDealTask(id, {
+      name, due: String(f.get('due') ?? ''), ownerId: String(f.get('owner') ?? ''),
+      doneWhen: String(f.get('doneWhen') ?? '').trim(), risk: String(f.get('risk') ?? '').trim(),
+    });
+    await logAction('create', 'monday_deal_task', id, { name });
+  }
+  redirect(back(f));
 }

@@ -29,14 +29,16 @@ export type SalesTask = {
   id: string; name: string; owner: string; status: string; done: boolean; doneAt: string; due: string;
   doneWhen: string; risk: string; createdAt: string;
 };
+export type Note = { id: string; text: string; at: string; author: string; weekly: boolean };
+export const WEEKLY_PREFIX = 'Savaitės ataskaita';
 export type Deal = {
   id: string; name: string; group: string; kryptis: Kryptis; general: boolean;
   stage: string; stageChangedAt: string; owner: string; value: number | null; country: string; delivery: string;
-  code: string; area: number | null; dataState: string; renoStage: string; renoHealth: string; tasks: SalesTask[];
+  code: string; area: number | null; dataState: string; renoStage: string; renoHealth: string; tasks: SalesTask[]; notes: Note[];
 };
 
 type CV = { id: string; text: string | null; value: string | null; display_value?: string };
-type Raw = { id: string; name: string; created_at: string; group: { id: string; title: string }; column_values: CV[]; subitems?: { id: string; name: string; created_at: string; column_values: CV[] }[] };
+type Raw = { id: string; name: string; created_at: string; group: { id: string; title: string }; column_values: CV[]; updates?: { id: string; text_body: string; created_at: string; creator: { name: string } | null }[]; subitems?: { id: string; name: string; created_at: string; column_values: CV[] }[] };
 
 const t = (cv: CV[], id: string) => { const c = cv.find((x) => x.id === id); return (c?.display_value ?? c?.text ?? '') || ''; };
 const changedAt = (cv: CV[], id: string) => {
@@ -49,7 +51,8 @@ export async function loadDeals(): Promise<Deal[]> {
   const d = await gql<{ boards: { items_page: { items: Raw[] } }[] }>(
     `query($b:[ID!],$c:[String!],$tc:[String!]){ boards(ids:$b){ items_page(limit:500){ items{ id name created_at group{ id title }
       column_values(ids:$c){ id text value ... on MirrorValue { display_value } }
-      subitems{ id name created_at column_values(ids:$tc){ id text value } } } } } }`,
+      subitems{ id name created_at column_values(ids:$tc){ id text value } }
+      updates(limit:15){ id text_body created_at creator{ name } } } } } }`,
     { b: [DEALS_BOARD], c: cols, tc: tcols }, true,
   );
   const items = d.boards[0]?.items_page.items ?? [];
@@ -70,6 +73,12 @@ export async function loadDeals(): Promise<Deal[]> {
       stage: t(cv, C.stage), stageChangedAt: changedAt(cv, C.stage), owner: t(cv, C.owner), value: num(t(cv, C.value)),
       country: t(cv, C.country), delivery: t(cv, C.delivery), code, area: num(t(cv, C.area)), dataState: t(cv, C.data),
       renoStage: t(cv, C.renoStage), renoHealth: t(cv, C.renoHealth), tasks,
+      notes: (i.updates ?? []).map((u) => {
+        // Per portalą parašytos pastabos prasideda „Vardas (portalas):“ – rodomas tikrasis autorius.
+        const m = u.text_body.match(/^\s*([^:\n]{2,60}) \(portalas\):\s*/);
+        const text = m ? u.text_body.slice(m[0].length) : u.text_body;
+        return { id: u.id, text: text.trim(), at: u.created_at.slice(0, 10), author: m ? m[1] : (u.creator?.name ?? ''), weekly: text.trim().startsWith(WEEKLY_PREFIX) };
+      }),
     } satisfies Deal;
   }).filter((x) => x.general || (!CLOSED_GROUPS.has(x.group) && !CLOSED_STAGES.has(x.stage)));
 }
@@ -80,6 +89,23 @@ export async function setTaskDone(id: string, done: boolean) {
     `mutation($b:ID!,$i:ID!,$v:JSON!){ change_multiple_column_values(board_id:$b, item_id:$i, column_values:$v){ id } }`,
     { b: DEAL_TASKS_BOARD, i: id, v: JSON.stringify({ [T.status]: { label: done ? 'Done' : 'Working on it' } }) }, true,
   );
+}
+
+const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Pastaba / savaitės ataskaita apie objektą – įrašoma kaip Monday update (matosi ir Monday, ir portale). */
+export async function addDealNote(itemId: string, author: string, text: string) {
+  const body = `<p><b>${esc(author)} (portalas):</b> ${esc(text).replace(/\n/g, '<br>')}</p>`;
+  await gql(`mutation($i:ID!,$b:String!){ create_update(item_id:$i, body:$b){ id } }`, { i: itemId, b: body }, true);
+}
+
+/** Nauja SMART užduotis objektui (Monday subitem). */
+export async function createDealTask(parentId: string, o: { name: string; due: string; ownerId: string; doneWhen: string; risk: string }) {
+  const v: Record<string, unknown> = { [T.done]: o.doneWhen, [T.risk]: o.risk };
+  if (o.due) v[T.due] = { date: o.due };
+  if (o.ownerId) v[T.owner] = { personsAndTeams: [{ id: Number(o.ownerId), kind: 'person' }] };
+  await gql(`mutation($p:ID!,$n:String!,$v:JSON!){ create_subitem(parent_item_id:$p, item_name:$n, column_values:$v){ id } }`,
+    { p: parentId, n: o.name.slice(0, 250), v: JSON.stringify(v) }, true);
 }
 
 // ---------- Savaitės ----------
