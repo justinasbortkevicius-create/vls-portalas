@@ -44,3 +44,9 @@ button.ghost{background:transparent;color:var(--fg);border-color:var(--line)}
 .subnav a{padding:5px 11px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:13px;text-decoration:none;color:var(--fg)}
 .subnav a:hover{border-color:var(--accent)}
 details.inl summary{cursor:pointer;color:var(--accent);font-size:13px}
+.svc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-bottom:16px}
+.svc h2{margin:0 0 4px}
+.svc p{margin:2px 0}
+.svc-k{font-size:12px;color:var(--muted);margin-top:10px!important}
+.svc-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:8px;align-items:end}
+.svc-form .wide{grid-column:1/-1}

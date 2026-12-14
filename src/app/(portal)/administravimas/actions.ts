@@ -91,20 +91,37 @@ export async function moveItem(f: FormData) {
   revalidatePath(R + '/inventorius');
 }
 
-/* Tiekėjai */
-export async function saveSupplier(f: FormData) {
+/* Paslaugos ir sutartys: tiekėjas + jo sutartis viena forma */
+export async function saveService(f: FormData) {
   await guard();
   const supabase = await createClient();
   const id = s(f, 'id');
-  const row = {
-    name: s(f, 'name'), category: s(f, 'category'), service: s(f, 'service'), contact_person: s(f, 'contact_person'), phone: s(f, 'phone'), email: s(f, 'email'),
-    website: s(f, 'website'), how_to_order: s(f, 'how_to_order'), invoice_method: s(f, 'invoice_method'), price_note: s(f, 'price_note'), approver: s(f, 'approver'),
-    contract_id: s(f, 'contract_id'), notes: s(f, 'notes'), active: f.get('active') !== 'off',
-  };
+  const name = s(f, 'name')!;
+  let contract_id = s(f, 'contract_id');
+  let file_path: string | null = null;
+  const file = f.get('file');
+  if (file instanceof File && file.size > 0) {
+    file_path = `sutartys/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, '_')}`;
+    if ((await supabase.storage.from('files').upload(file_path, file)).error) file_path = null;
+  }
+  const c = { title: `${name} – ${s(f, 'service') ?? 'sutartis'}`, counterparty: name, valid_from: s(f, 'valid_from'), valid_to: s(f, 'valid_to'), monthly_eur: n(f, 'monthly_eur'), ...(file_path ? { file_path } : {}) };
+  const hasContract = c.valid_from || c.valid_to || c.monthly_eur != null || file_path;
+  if (contract_id) await supabase.from('facility_contracts').update(c).eq('id', contract_id);
+  else if (hasContract) contract_id = (await supabase.from('facility_contracts').insert({ ...c, category: 'Kita' }).select('id').single()).data?.id ?? null;
+  const row = { name, service: s(f, 'service'), contact_person: s(f, 'contact_person'), phone: s(f, 'phone'), email: s(f, 'email'), notes: s(f, 'notes'), contract_id, active: f.get('active') !== 'off' };
   if (id) await supabase.from('suppliers').update(row).eq('id', id);
   else await supabase.from('suppliers').insert(row);
   await logAction(id ? 'update' : 'create', 'suppliers', id ?? undefined);
   revalidatePath(R + '/tiekejai');
+}
+
+export async function openContractFile(f: FormData) {
+  await guard();
+  const supabase = await createClient();
+  const path = s(f, 'path')!;
+  const { data } = await supabase.storage.from('files').createSignedUrl(path, 120);
+  await logAction('view', 'contract_file', path);
+  if (data?.signedUrl) { const { redirect } = await import('next/navigation'); redirect(data.signedUrl); }
 }
 
 /* Paštas */
