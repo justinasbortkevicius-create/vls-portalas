@@ -149,3 +149,19 @@ details.inl summary{cursor:pointer;color:var(--accent);font-size:13px}
 .sl-new .sl-cmt{margin-top:6px}
 .sl-general{padding:0}.sl-general .sl-gl{padding:0 16px 12px}
 .sl-general .sl-sum h3{margin:0;font-size:15px;color:var(--accent)}
+/* Vartotojai ir prieigos */
+.adm-list{display:flex;flex-direction:column;gap:8px}
+.adm-row{padding:0}
+.adm-row>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(220px,1.3fr) 110px 150px 2fr;gap:12px;align-items:center;padding:12px 16px}
+.adm-row>summary::-webkit-details-marker{display:none}
+.adm-row:hover{border-color:var(--accent)}
+.adm-who{display:flex;flex-direction:column}
+.adm-role{font-size:13px}
+.adm-sees{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-body{padding:12px 16px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.adm-form{display:flex;flex-direction:column;gap:10px}
+.adm-form button{align-self:flex-start}
+.adm-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px}
+.adm-pg{flex-direction:row;align-items:center;gap:8px;font-size:13px;color:var(--fg)}
+.adm-radio{flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--fg)}
+@media (max-width:800px){.adm-row>summary{grid-template-columns:1fr auto}.adm-role,.adm-sees{display:none}}

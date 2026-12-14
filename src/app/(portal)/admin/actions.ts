@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { createServiceClient } from '@/lib/supabase/server';
 import { getMe, logAction } from '@/lib/session';
-import type { Role } from '@/lib/roles';
+import { PAGES, type Role } from '@/lib/roles';
 
 const ALL: Role[] = ['owner', 'facility_admin', 'manager', 'hr', 'employee', 'shareholder', 'accounting'];
 // Ūkio administratorius gali kviesti tik darbuotojus ir negali keisti rolių.
@@ -17,7 +17,9 @@ export async function invite(f: FormData) {
   const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { data: { full_name: String(f.get('full_name') ?? '').trim() || email } });
   if (error) throw new Error(error.message);
   await admin.from('profiles').update({ role }).eq('id', data.user.id);
-  await logAction('invite', 'profiles', data.user.id, { email, role });
+  const pages = f.getAll('page').map(String).filter((h) => PAGES.some((p) => p.href === h));
+  if (me.role === 'owner' && pages.length) await admin.from('user_pages').upsert({ user_id: data.user.id, pages, updated_by: me.id });
+  await logAction('invite', 'profiles', data.user.id, { email, role, pages });
   revalidatePath('/admin');
 }
 
@@ -40,5 +42,18 @@ export async function setActive(f: FormData) {
   if (me.role !== 'owner' && !(me.role === 'facility_admin' && target?.role === 'employee')) throw new Error('Neleidžiama');
   await admin.from('profiles').update({ active }).eq('id', id);
   await logAction(active ? 'activate' : 'deactivate', 'profiles', id);
+  revalidatePath('/admin');
+}
+
+/** Savininkas nustato, kurias skiltis žmogus mato. „Pagal rolę“ arba tuščias sąrašas – įrašas pašalinamas. */
+export async function setPages(f: FormData) {
+  const me = await getMe();
+  if (me?.role !== 'owner') throw new Error('Skiltis nustato tik savininkas');
+  const id = String(f.get('id'));
+  const pages = f.getAll('page').map(String).filter((h) => PAGES.some((p) => p.href === h));
+  const admin = createServiceClient();
+  if (f.get('mode') === 'role' || !pages.length) await admin.from('user_pages').delete().eq('user_id', id);
+  else await admin.from('user_pages').upsert({ user_id: id, pages, updated_by: me.id, updated_at: new Date().toISOString() });
+  await logAction('update', 'user_pages', id, { pages: f.get('mode') === 'role' ? 'pagal rolę' : pages });
   revalidatePath('/admin');
 }

@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from './supabase/server';
-import { canSee, type Role } from './roles';
-import { salesMembership } from './sales';
+import type { Role } from './roles';
+import { allowed, firstAllowed, pageOverride } from './access';
 
 export type Me = { id: string; email: string; full_name: string | null; role: Role };
 
@@ -18,9 +18,12 @@ export async function getMe(): Promise<Me | null> {
 export async function requirePage(href: string): Promise<Me> {
   const me = await getMe();
   if (!me) redirect('/login');
-  // Vadybininkas su „tik Pardavimai“ prieiga kitų skilčių nemato.
-  if (me.role !== 'owner' && href !== '/pardavimai' && (await salesMembership(me.id)).only) redirect('/pardavimai');
-  if (!canSee(me.role, href)) redirect('/?be-teisiu=1');
+  // Savininkas gali kiekvienam žmogui nustatyti skiltis (user_pages); kitaip – pagal rolę.
+  const ov = me.role === 'owner' ? null : await pageOverride(me.id);
+  if (!allowed(me.role, ov, href)) {
+    const first = firstAllowed(me.role, ov);
+    redirect(href === '/' && first !== '/' ? first : (first === href ? '/login' : `${first}?be-teisiu=1`));
+  }
   await logAction('view', href);
   return me;
 }

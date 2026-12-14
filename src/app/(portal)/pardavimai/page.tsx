@@ -1,13 +1,12 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getMe, logAction } from '@/lib/session';
-import { createClient } from '@/lib/supabase/server';
 import { fe } from '@/lib/format';
 import {
   loadDeals, mondayOf, salesAccess, STAGE_COLOR, TASK_STATUS, todayLT, weekRange, weekSnapshot,
   type Deal, type Kryptis, type SalesTask, type Snapshot,
 } from '@/lib/sales';
-import { addNote, addTask, setSalesMember, toggleTask, updateTaskAll } from './actions';
+import { addNote, addTask, toggleTask, updateTaskAll } from './actions';
 import { people, type Person } from '@/lib/timesheet';
 import PrintButton from '@/components/PrintButton';
 
@@ -289,41 +288,6 @@ export default async function Pardavimai({ searchParams }: { searchParams: Promi
     );
   };
 
-  // Prieigos valdymas (tik savininkui).
-  let accessPanel: React.ReactNode = null;
-  if (me.role === 'owner') {
-    const sb = await createClient();
-    const [{ data: profs }, mem] = await Promise.all([
-      sb.from('profiles').select('id,email,full_name,role,active').eq('active', true).order('full_name'),
-      sb.from('sales_members').select('user_id,only_sales'),
-    ]);
-    const mm = new Map((mem.data ?? []).map((m: { user_id: string; only_sales: boolean }) => [m.user_id, m.only_sales]));
-    const others = (profs ?? []).filter((p: { role: string }) => !['owner', 'manager', 'shareholder'].includes(p.role));
-    accessPanel = (
-      <details className="card noprint" open={!!sp.prieiga}>
-        <summary><b>Prieiga pardavimų vadybininkams</b> <span className="muted">· mato šį puslapį ir žymi užduotis</span></summary>
-        {mem.error ? <p className="notice" style={{ marginTop: 10 }}>Paleiskite <code>supabase/migrations/0008_pardavimai.sql</code> Supabase SQL Editor – tada čia bus galima suteikti prieigą.</p> : (
-          <table style={{ marginTop: 10 }}><tbody>
-            {others.map((p: { id: string; email: string; full_name: string | null }) => {
-              const has = mm.has(p.id), only = mm.get(p.id);
-              return (
-                <tr key={p.id}><td>{p.full_name ?? p.email}</td><td className="muted">{p.email}</td>
-                  <td>{has ? (only ? 'Mato tik Pardavimus' : 'Pardavimai + kitos skiltys pagal rolę') : <span className="muted">Prieigos nėra</span>}</td>
-                  <td className="r" style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                    {has && <form action={setSalesMember}><input type="hidden" name="user" value={p.id} /><input type="hidden" name="only" value={only ? '0' : '1'} />
-                      <button className="ghost" style={{ padding: '3px 10px' }}>{only ? 'Leisti ir kitas skiltis' : 'Tik Pardavimai'}</button></form>}
-                    <form action={setSalesMember}><input type="hidden" name="user" value={p.id} />{has && <input type="hidden" name="remove" value="1" />}
-                      <button className={has ? 'ghost' : ''} style={{ padding: '3px 10px' }}>{has ? 'Atimti prieigą' : 'Suteikti prieigą'}</button></form>
-                  </td></tr>
-              );
-            })}
-            {!others.length && <tr><td className="muted">Pakvieskite žmogų per „Vartotojai ir prieigos“, tada suteikite prieigą čia.</td></tr>}
-          </tbody></table>
-        )}
-      </details>
-    );
-  }
-
   return (
     <>
       <div className="sl-top">
@@ -371,7 +335,7 @@ export default async function Pardavimai({ searchParams }: { searchParams: Promi
         {(k === 'visi' || k === 'reno') && renderReport('reno')}
       </>}
 
-      {accessPanel}
+      {me.role === 'owner' && <p className="muted noprint">Kas mato šią skiltį – „Vartotojai ir prieigos“ → prie žmogaus „Skiltys“.</p>}
     </>
   );
 }

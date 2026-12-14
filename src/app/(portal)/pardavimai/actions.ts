@@ -1,7 +1,6 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { getMe, logAction } from '@/lib/session';
-import { createClient } from '@/lib/supabase/server';
 import { addDealNote, createDealTask, updateDealTask, setTaskStatus, TASK_STATUS, salesAccess, setTaskDone, WEEKLY_PREFIX } from '@/lib/sales';
 
 const back = (f: FormData) => String(f.get('back') || '/pardavimai');
@@ -17,19 +16,6 @@ export async function toggleTask(f: FormData) {
   await setTaskDone(id, done);
   await logAction('update', 'monday_deal_task', id, { done });
   redirect(back(f));
-}
-
-/** Savininkas suteikia / atima Pardavimų prieigą (vadybininkams, kurie portale yra „Darbuotojas“). */
-export async function setSalesMember(f: FormData) {
-  const me = await getMe();
-  if (!me || me.role !== 'owner') redirect('/pardavimai?klaida=teises');
-  const userId = String(f.get('user'));
-  const sb = await createClient();
-  if (f.get('remove') === '1') await sb.from('sales_members').delete().eq('user_id', userId);
-  else if (f.has('only')) await sb.from('sales_members').update({ only_sales: f.get('only') === '1' }).eq('user_id', userId);
-  else await sb.from('sales_members').insert({ user_id: userId, only_sales: true });
-  await logAction('update', 'sales_members', userId, { remove: f.get('remove') === '1' });
-  redirect('/pardavimai?prieiga=1');
 }
 
 async function editor() {

@@ -1,6 +1,7 @@
 import 'server-only';
 import { gql } from './monday';
 import { createClient } from './supabase/server';
+import { allowed, pageOverride } from './access';
 import type { Me } from './session';
 
 // Monday CRM: Deals lenta ir jos užduotys (subitems).
@@ -138,19 +139,10 @@ export const mondayOf = (iso: string) => { const d = new Date(iso + 'T12:00:00Z'
 export const weekRange = (monday: string) => ({ from: monday, to: addDays(monday, 6), fri: addDays(monday, 4), prev: addDays(monday, -7), next: addDays(monday, 7) });
 
 // ---------- Prieiga ----------
-/** Pardavimų prieiga iš sales_members: member – gali matyti / žymėti; only – mato TIK Pardavimus. */
-export async function salesMembership(userId: string): Promise<{ member: boolean; only: boolean }> {
-  const { data, error } = await (await createClient()).from('sales_members').select('only_sales').eq('user_id', userId).maybeSingle();
-  if (error || !data) return { member: false, only: false };
-  return { member: true, only: !!(data as { only_sales: boolean }).only_sales };
-}
-export async function isSalesMember(userId: string): Promise<boolean> {
-  return (await salesMembership(userId)).member;
-}
 export async function salesAccess(me: Me) {
-  const viewer = ['owner', 'manager', 'shareholder'].includes(me.role);
-  const member = viewer && me.role !== 'shareholder' ? false : await isSalesMember(me.id);
-  return { see: viewer || member, edit: me.role === 'owner' || me.role === 'manager' || member };
+  const ov = me.role === 'owner' ? null : await pageOverride(me.id);
+  const see = allowed(me.role, ov, '/pardavimai');
+  return { see, edit: see && me.role !== 'shareholder' && me.role !== 'accounting' };
 }
 
 // ---------- Momentinė kopija (savaitės pradžia) ----------
