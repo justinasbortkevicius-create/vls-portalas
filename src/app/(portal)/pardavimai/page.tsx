@@ -7,7 +7,7 @@ import {
   loadDeals, mondayOf, salesAccess, STAGE_COLOR, todayLT, weekRange, weekSnapshot,
   type Deal, type Kryptis, type SalesTask, type Snapshot,
 } from '@/lib/sales';
-import { addNote, addTask, setSalesMember, toggleTask } from './actions';
+import { addNote, addTask, editTask, setSalesMember, toggleTask } from './actions';
 import { people, type Person } from '@/lib/timesheet';
 import PrintButton from '@/components/PrintButton';
 
@@ -87,7 +87,7 @@ export default async function Pardavimai({ searchParams }: { searchParams: Promi
       ) : <span className={`sl-box ${x.done ? 'on' : ''}`}>{x.done ? '✓' : ''}</span>}
       <div className="sl-tx">
         <div className="sl-what">{x.name}</div>
-        {x.doneWhen ? <div className="sl-dod"><b>Padaryta, kai:</b> {x.doneWhen}</div> : !x.done && <div className="sl-dod sl-warn">Nėra „Padaryta, kai“ – užduotis ne pagal SMART</div>}
+        {x.doneWhen && <div className="sl-dod"><b>Padaryta, kai:</b> {x.doneWhen}</div>}
         <div className="sl-meta">
           {x.done ? <span className="sl-date ok">atlikta {md(x.doneAt)}</span>
             : x.due ? <span className={`sl-date ${late(x) ? 'late' : ''}`}>iki {md(x.due)}{late(x) ? ' · vėluoja' : ''}</span>
@@ -95,6 +95,26 @@ export default async function Pardavimai({ searchParams }: { searchParams: Promi
           {x.owner && <span className="muted">{x.owner}</span>}
         </div>
         {x.risk && !x.done && <div className="sl-risk">⚠ {x.risk}</div>}
+        {!x.done && (() => {
+          const missing = [!x.doneWhen && 'kada laikysime padaryta', !x.due && 'terminas', !x.owner && 'atsakingas'].filter(Boolean) as string[];
+          if (!acc.edit) return missing.length ? <div className="sl-dod sl-warn">Trūksta: {missing.join(', ')}</div> : null;
+          return (
+            <details className={`sl-fix noprint ${missing.length ? 'need' : ''}`}>
+              <summary>{missing.length ? `Trūksta: ${missing.join(', ')} – patikslinti` : '✎ Keisti'}</summary>
+              <form action={editTask} className="sl-form">
+                <input type="hidden" name="id" value={x.id} /><input type="hidden" name="back" value={back} />
+                <label>Ką tiksliai padaryti<input name="name" required defaultValue={x.name} /></label>
+                <label>Padaryta, kai… (ką galėsime parodyti: laiškas, dokumentas, CRM įrašas)<input name="doneWhen" defaultValue={x.doneWhen} placeholder="pvz. KP išsiųstas ir įrašytas CRM" /></label>
+                <div className="sl-frow">
+                  <label>Terminas<input type="date" name="due" defaultValue={x.due && x.due >= today ? x.due : wk.fri} /></label>
+                  <label>Atsakingas<select name="owner" defaultValue={x.ownerIds[0] ?? ''}><option value="">—</option>{ppl.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+                </div>
+                <label>Rizika / nuo ko priklauso<input name="risk" defaultValue={x.risk} /></label>
+                <button>Išsaugoti į Monday</button>
+              </form>
+            </details>
+          );
+        })()}
       </div>
     </li>
   );

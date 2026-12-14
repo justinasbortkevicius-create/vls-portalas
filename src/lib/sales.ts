@@ -26,7 +26,7 @@ export const STAGE_COLOR: Record<string, string> = {
 
 export type Kryptis = 'nauja' | 'reno';
 export type SalesTask = {
-  id: string; name: string; owner: string; status: string; done: boolean; doneAt: string; due: string;
+  id: string; name: string; owner: string; ownerIds: string[]; status: string; done: boolean; doneAt: string; due: string;
   doneWhen: string; risk: string; createdAt: string;
 };
 export type Note = { id: string; text: string; at: string; author: string; weekly: boolean };
@@ -43,6 +43,9 @@ type Raw = { id: string; name: string; created_at: string; group: { id: string; 
 const t = (cv: CV[], id: string) => { const c = cv.find((x) => x.id === id); return (c?.display_value ?? c?.text ?? '') || ''; };
 const changedAt = (cv: CV[], id: string) => {
   try { return String(JSON.parse(cv.find((x) => x.id === id)?.value ?? 'null')?.changed_at ?? '').slice(0, 10); } catch { return ''; }
+};
+const ownerIdsOf = (cv: CV[]) => {
+  try { return ((JSON.parse(cv.find((x) => x.id === T.owner)?.value ?? 'null')?.personsAndTeams ?? []) as { id: number; kind: string }[]).filter((p) => p.kind === 'person').map((p) => String(p.id)); } catch { return []; }
 };
 const num = (s: string) => (s === '' ? null : Number(s));
 
@@ -63,7 +66,7 @@ export async function loadDeals(): Promise<Deal[]> {
     const tasks: SalesTask[] = (i.subitems ?? []).map((s) => {
       const status = t(s.column_values, T.status);
       return {
-        id: s.id, name: s.name, owner: t(s.column_values, T.owner), status, done: status === 'Done',
+        id: s.id, name: s.name, owner: t(s.column_values, T.owner), ownerIds: ownerIdsOf(s.column_values), status, done: status === 'Done',
         doneAt: status === 'Done' ? changedAt(s.column_values, T.status) : '', due: t(s.column_values, T.due).slice(0, 10),
         doneWhen: t(s.column_values, T.done), risk: t(s.column_values, T.risk), createdAt: s.created_at.slice(0, 10),
       };
@@ -106,6 +109,14 @@ export async function createDealTask(parentId: string, o: { name: string; due: s
   if (o.ownerId) v[T.owner] = { personsAndTeams: [{ id: Number(o.ownerId), kind: 'person' }] };
   await gql(`mutation($p:ID!,$n:String!,$v:JSON!){ create_subitem(parent_item_id:$p, item_name:$n, column_values:$v){ id } }`,
     { p: parentId, n: o.name.slice(0, 250), v: JSON.stringify(v) }, true);
+}
+
+/** Užduoties patikslinimas (pavadinimas, rezultatas, terminas, atsakingas, rizika) Monday. */
+export async function updateDealTask(id: string, o: { name: string; due: string; ownerId: string; doneWhen: string; risk: string }) {
+  const v: Record<string, unknown> = { name: o.name.slice(0, 250), [T.done]: o.doneWhen, [T.risk]: o.risk, [T.due]: o.due ? { date: o.due } : null };
+  if (o.ownerId) v[T.owner] = { personsAndTeams: [{ id: Number(o.ownerId), kind: 'person' }] };
+  await gql(`mutation($b:ID!,$i:ID!,$v:JSON!){ change_multiple_column_values(board_id:$b, item_id:$i, column_values:$v){ id } }`,
+    { b: DEAL_TASKS_BOARD, i: id, v: JSON.stringify(v) }, true);
 }
 
 // ---------- Savaitės ----------

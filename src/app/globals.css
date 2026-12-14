@@ -103,3 +103,7 @@ details.inl summary{cursor:pointer;color:var(--accent);font-size:13px}
 .sl-ul{margin:0;padding-left:14px}.sl-ul li{margin:1px 0}
 .sl-ul.over li{color:var(--bad)}
 @media print{.sl-rep td{font-size:10.5px}.sl-forms,.sl-week{display:none!important}}
+.sl-fix{margin-top:4px;font-size:12px}
+.sl-fix summary{cursor:pointer;color:var(--muted)}
+.sl-fix.need summary{color:#a86b00;font-weight:600}
+.sl-fix label{font-size:11.5px}

@@ -2,7 +2,7 @@
 import { redirect } from 'next/navigation';
 import { getMe, logAction } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
-import { addDealNote, createDealTask, salesAccess, setTaskDone, WEEKLY_PREFIX } from '@/lib/sales';
+import { addDealNote, createDealTask, updateDealTask, salesAccess, setTaskDone, WEEKLY_PREFIX } from '@/lib/sales';
 
 const back = (f: FormData) => String(f.get('back') || '/pardavimai');
 
@@ -63,6 +63,21 @@ export async function addTask(f: FormData) {
       doneWhen: String(f.get('doneWhen') ?? '').trim(), risk: String(f.get('risk') ?? '').trim(),
     });
     await logAction('create', 'monday_deal_task', id, { name });
+  }
+  redirect(back(f));
+}
+
+/** Užduoties patikslinimas pagal SMART → Monday. */
+export async function editTask(f: FormData) {
+  await editor();
+  const id = String(f.get('id'));
+  const name = String(f.get('name') ?? '').trim();
+  if (name) {
+    await updateDealTask(id, {
+      name, due: String(f.get('due') ?? ''), ownerId: String(f.get('owner') ?? ''),
+      doneWhen: String(f.get('doneWhen') ?? '').trim(), risk: String(f.get('risk') ?? '').trim(),
+    });
+    await logAction('update', 'monday_deal_task', id, { edit: true });
   }
   redirect(back(f));
 }
