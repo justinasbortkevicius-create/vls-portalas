@@ -1,0 +1,189 @@
+import { requirePage } from '@/lib/session';
+import { createClient } from '@/lib/supabase/server';
+import { ingest } from './actions';
+
+type Mark = 'y' | 'p' | 'n' | 'x';
+type Project = {
+  id: string; name: string; code: string; phase: number; phaseNote: string;
+  matrix: Mark[]; matrixNote: string[]; uploaded: string[]; missing: string[]; watch: string[];
+};
+type State = {
+  headline: string; lead: string; nextCheck?: string;
+  kpis: { label: string; value: string }[];
+  phases: string[]; cols: string[]; projects: Project[];
+  team: { who: string; role: string; look: string }[];
+  questions: string[];
+  changes: { el: string; offer: string; now: string; src: string }[];
+  docs: { t: string; u: string }[];
+};
+type Upload = { id: number; project: string; folder: string; uploaded_at: string; uploader: string | null; files: number; examples: string | null; summary: string | null; audience: string | null };
+type Check = { id: number; checked_at: string; new_items: number; summary: string | null; ok: boolean };
+
+const dt = new Intl.DateTimeFormat('lt-LT', { timeZone: 'Europe/Vilnius', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+const when = (s: string) => dt.format(new Date(s));
+const MARK: Record<Mark, string> = { y: 'Yra', p: 'Dalinai', n: 'Nėra', x: '—' };
+
+export default async function Gcap({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const me = await requirePage('/gcap');
+  const sp = await searchParams;
+  const sb = await createClient();
+  const [{ data: st, error: se }, { data: up }, { data: ch }] = await Promise.all([
+    sb.from('gcap_state').select('data,updated_at').eq('id', 1).maybeSingle(),
+    sb.from('gcap_uploads').select('*').order('uploaded_at', { ascending: false }).limit(150),
+    sb.from('gcap_checks').select('*').order('checked_at', { ascending: false }).limit(12),
+  ]);
+  const s = (st?.data ?? null) as State | null;
+  const uploads = (up ?? []) as Upload[];
+  const checks = (ch ?? []) as Check[];
+  const obj = sp.obj ?? '';
+  const names = new Map((s?.projects ?? []).map((p) => [p.id, p.name]));
+  const shown = uploads.filter((u) => !obj || u.project === obj);
+  const lastCheck = checks[0];
+
+  return (
+    <>
+      <div>
+        <h1>G-CAP Inland</h1>
+        <p className="muted">
+          SAGAX (FEPS) būklė pagal objektus ir LPH. Tikrinama darbo dienomis 3 kartus per dieną.
+          {lastCheck && <> Paskutinis tikrinimas: {when(lastCheck.checked_at)}{!lastCheck.ok && <b className="over"> – nepavyko</b>}.</>}
+          {s?.nextCheck && <> Kitas: {s.nextCheck}.</>}
+        </p>
+      </div>
+      {se && <div className="notice">G-CAP lentelės dar nesukurtos duomenų bazėje (reikia paleisti supabase/migrations/0009_gcap.sql). {se.message}</div>}
+      {sp.ikelta && <div className="notice">Duomenys įkelti.</div>}
+      {sp.klaida && <div className="notice">Klaida: {sp.klaida}</div>}
+      {!s && !se && <div className="notice">Duomenų dar nėra. Juos įkelia savininkas arba automatinis SAGAX tikrinimas.</div>}
+
+      {s && (
+        <>
+          <div className="card gc-lead">
+            <h2>{s.headline}</h2>
+            <p>{s.lead}</p>
+          </div>
+
+          <div className="kpis">
+            {s.kpis.map((k) => (
+              <div key={k.label} className="card kpi"><span className="muted">{k.label}</span><span className="n">{k.value}</span></div>
+            ))}
+          </div>
+
+          <h2>Kur kiekvienas objektas dabar</h2>
+          <p className="muted">Fazė pagal SAGAX dokumentus ir Design Freeze paketo punktai pagal Annex „Design Handover“ §2.</p>
+          <div className="card tw">
+            <table className="gc-mx">
+              <thead><tr><th>Objektas</th><th>Fazė</th>{s.cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+              <tbody>
+                {s.projects.map((p) => (
+                  <tr key={p.id}>
+                    <td><b>{p.name}</b><br /><span className="muted">{p.code}</span></td>
+                    <td>
+                      <div className="gc-ph">{s.phases.map((ph, i) => <span key={ph} className={i <= p.phase ? 'on' : ''} title={ph} />)}</div>
+                      <span className="gc-small">{p.phaseNote}</span>
+                    </td>
+                    {p.matrix.map((m, i) => (
+                      <td key={i} className={`gc-c gc-${m}`}><b>{MARK[m]}</b><span className="gc-small">{p.matrixNote[i]}</span></td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="muted gc-small">Fazės: {s.phases.join(' → ')}</p>
+          </div>
+
+          <h2>Objektai</h2>
+          <div className="gc-grid">
+            {s.projects.map((p) => (
+              <div key={p.id} className="card gc-obj">
+                <h3>{p.name} <span className="muted">{p.code}</span></h3>
+                <p className="gc-phase">{p.phaseNote}</p>
+                <h4>Įkelta</h4><ul>{p.uploaded.map((x) => <li key={x}>{x}</li>)}</ul>
+                <h4>Trūksta iki Design Freeze</h4><ul className="gc-miss">{p.missing.map((x) => <li key={x}>{x}</li>)}</ul>
+                <h4>Mums svarbu</h4><ul>{p.watch.map((x) => <li key={x}>{x}</li>)}</ul>
+                <a href={`/gcap?obj=${p.id}#ikelimai`}>Šio objekto įkėlimai →</a>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      <h2 id="ikelimai">Naujausi SAGAX įkėlimai</h2>
+      <div className="row gc-filter">
+        <a className={!obj ? 'on' : ''} href="/gcap#ikelimai">Visi</a>
+        {[...names].map(([id, n]) => <a key={id} className={obj === id ? 'on' : ''} href={`/gcap?obj=${id}#ikelimai`}>{n}</a>)}
+      </div>
+      <div className="card tw">
+        {shown.length === 0 ? <p className="muted">Įkėlimų dar nėra.</p> : (
+          <table className="stack">
+            <thead><tr><th>Įkelta</th><th>Objektas</th><th>Aplankas</th><th className="r">Failų</th><th>Kas įkelta</th><th>Ką keičia / kam</th></tr></thead>
+            <tbody>
+              {shown.map((u) => (
+                <tr key={u.id}>
+                  <td>{when(u.uploaded_at)}<br /><span className="muted gc-small">{u.uploader}</span></td>
+                  <td>{names.get(u.project) ?? u.project}</td>
+                  <td className="gc-small">{u.folder}</td>
+                  <td className="r">{u.files}</td>
+                  <td className="gc-small">{u.examples}</td>
+                  <td className="gc-small">{u.summary}{u.audience && <><br /><span className="badge">{u.audience}</span></>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {s && (
+        <>
+          <div className="two gc-two">
+            <div className="card">
+              <h2>Kas ką vertina</h2>
+              {s.team.map((t) => (
+                <div key={t.who} className="gc-team"><b>{t.who}</b><div>{t.role}</div><div className="muted gc-small">Žiūri: {t.look}</div></div>
+              ))}
+            </div>
+            <div className="card">
+              <h2>Atviri klausimai Sweco / FEPS</h2>
+              <ol className="gc-q">{s.questions.map((q) => <li key={q}>{q}</li>)}</ol>
+            </div>
+          </div>
+
+          <h2>Sprendinių pokyčiai prieš mūsų pasiūlymą 26-022.1</h2>
+          <div className="card tw">
+            <table className="stack">
+              <thead><tr><th>Elementas</th><th>Pasiūlymas / sutarta</th><th>Dabar SAGAX</th><th>Šaltinis</th></tr></thead>
+              <tbody>{s.changes.map((c) => (
+                <tr key={c.el}><td><b>{c.el}</b></td><td>{c.offer}</td><td>{c.now}</td><td className="muted gc-small">{c.src}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+
+          <div className="two gc-two">
+            <div className="card">
+              <h2>Tikrinimų istorija</h2>
+              {checks.length === 0 ? <p className="muted">Dar netikrinta.</p> : (
+                <ul className="gc-checks">{checks.map((c) => (
+                  <li key={c.id}><b>{when(c.checked_at)}</b> · {c.ok ? `${c.new_items} nauj.` : 'nepavyko'}{c.summary && <> – {c.summary}</>}</li>
+                ))}</ul>
+              )}
+            </div>
+            <div className="card">
+              <h2>Analizės dokumentai</h2>
+              <ul>{s.docs.map((d) => <li key={d.u}><a href={d.u} target="_blank" rel="noreferrer">{d.t}</a></li>)}</ul>
+              <p className="muted gc-small">Dokumentai claude.ai – atsidaro tiems, kam jie pasidalinti.</p>
+            </div>
+          </div>
+        </>
+      )}
+
+      {me.role === 'owner' && (
+        <details className="card gc-admin">
+          <summary>Įkelti SAGAX tikrinimo duomenis (savininkui)</summary>
+          <form action={ingest}>
+            <textarea name="json" rows={8} placeholder='{"state": {...}, "uploads": [...], "check": {"new_items": 0, "summary": "..."}}' />
+            <button type="submit">Įkelti</button>
+          </form>
+        </details>
+      )}
+    </>
+  );
+}

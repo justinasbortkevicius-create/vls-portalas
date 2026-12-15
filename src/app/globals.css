@@ -165,3 +165,26 @@ details.inl summary{cursor:pointer;color:var(--accent);font-size:13px}
 .adm-pg{flex-direction:row;align-items:center;gap:8px;font-size:13px;color:var(--fg)}
 .adm-radio{flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--fg)}
 @media (max-width:800px){.adm-row>summary{grid-template-columns:1fr auto}.adm-role,.adm-sees{display:none}}
+
+/* G-CAP Inland */
+.gc-lead{border-left:4px solid var(--accent)}
+.gc-lead h2{margin:0 0 6px;font-size:20px;line-height:1.25}
+.gc-lead p{margin:0}
+.gc-small{display:block;font-size:12px;color:var(--muted);line-height:1.35}
+.gc-mx td{min-width:120px}
+.gc-c b{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;margin-bottom:3px}
+.gc-y b{background:#dcefe0;color:#1f5f2a}.gc-p b{background:#fbeccc;color:#7a4b00}.gc-n b{background:#f9dcd9;color:#8f1d14}.gc-x b{background:var(--bg);color:var(--muted)}
+.gc-ph{display:flex;gap:3px;margin-bottom:4px}
+.gc-ph span{width:22px;height:8px;border-radius:2px;background:var(--line)}
+.gc-ph span.on{background:var(--accent)}
+.gc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.gc-obj h3{margin:0 0 4px}.gc-obj h4{margin:12px 0 4px;font-size:13px;color:var(--muted);font-weight:600}
+.gc-obj ul,.gc-q,.gc-checks{margin:0;padding-left:18px}.gc-obj li,.gc-q li{margin:2px 0}
+.gc-miss li::marker{color:var(--bad)}
+.gc-phase{margin:0;font-weight:600;color:var(--accent)}
+.gc-filter{gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.gc-filter a{padding:4px 12px;border:1px solid var(--line);border-radius:14px;text-decoration:none;color:var(--fg);font-size:13px}
+.gc-filter a.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.gc-two{margin-top:14px}
+.gc-team{padding:8px 0;border-bottom:1px solid var(--line)}.gc-team:last-child{border:0}
+.gc-admin{margin-top:14px}.gc-admin textarea{width:100%;font:12px ui-monospace,monospace;margin:8px 0;box-sizing:border-box}
