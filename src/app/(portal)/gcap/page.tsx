@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server';
 import { ingest } from './actions';
 import { FileLink } from './FileLink';
 import { PlanView } from './PlanView';
+import { reviewUpload } from './reviewActions';
+import { PEOPLE } from './people';
 
 type Mark = 'y' | 'p' | 'n' | 'x';
 type Project = {
@@ -18,7 +20,10 @@ type State = {
   changes: { el: string; offer: string; now: string; src: string }[];
   docs: { t: string; u: string }[];
 };
-type Upload = { id: number; project: string; folder: string; uploaded_at: string; uploader: string | null; files: number; examples: string | null; summary: string | null; audience: string | null };
+type Upload = { id: number; project: string; folder: string; uploaded_at: string; uploader: string | null; files: number; examples: string | null; summary: string | null; audience: string | null;
+  assignee?: string | null; due?: string | null; status?: string | null; review_note?: string | null; reviewed_at?: string | null; reviewer?: string | null };
+const ST: Record<string, string> = { laukia: 'Laukia peržiūros', perziureta: '✓ Peržiūrėta', veiksmas: '✓ Peržiūrėta – reikia veiksmo', info: '✓ Tik informacijai' };
+const ymd = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vilnius' });
 type Check = { id: number; checked_at: string; new_items: number; summary: string | null; ok: boolean };
 
 const dt = new Intl.DateTimeFormat('lt-LT', { timeZone: 'Europe/Vilnius', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -47,7 +52,12 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
   const checks = (ch ?? []) as Check[];
   const obj = sp.obj ?? '';
   const names = new Map((s?.projects ?? []).map((p) => [p.id, p.name]));
-  const shown = uploads.filter((u) => !obj || u.project === obj);
+  const who = sp.who ?? '';
+  const open = (u: Upload) => (u.status ?? 'laukia') === 'laukia' && !!u.assignee;
+  const todayYmd = ymd.format(new Date());
+  const late = (u: Upload) => open(u) && !!u.due && u.due < todayYmd;
+  const shown = uploads.filter((u) => (!obj || u.project === obj) && (!who || (who === 'atviri' ? open(u) : u.assignee === who)));
+  const qs = (o: Record<string, string>) => '/gcap?' + new URLSearchParams(Object.entries({ obj, who, ...o }).filter(([, v]) => v)).toString() + '#ikelimai';
   const lastCheck = checks[0];
   const today = uploads.filter((u) => isToday(u.uploaded_at));
 
@@ -142,10 +152,20 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
         <a className={!obj ? 'on' : ''} href="/gcap#ikelimai">Visi</a>
         {[...names].map(([id, n]) => <a key={id} className={obj === id ? 'on' : ''} href={`/gcap?obj=${id}#ikelimai`}>{n}</a>)}
       </div>
+      <div className="row gc-filter">
+        <span className="muted gc-small">Atsakingas:</span>
+        <a className={!who ? 'on' : ''} href={qs({ who: '' })}>Visi</a>
+        <a className={who === 'atviri' ? 'on' : ''} href={qs({ who: 'atviri' })}>Neperžiūrėti ({uploads.filter(open).length})</a>
+        {PEOPLE.map((n) => {
+          const o = uploads.filter((u) => u.assignee === n && open(u)).length;
+          const l = uploads.filter((u) => u.assignee === n && late(u)).length;
+          return <a key={n} className={who === n ? 'on' : ''} href={qs({ who: n })}>{n}{o ? ` · ${o}` : ''}{l ? <b className="gc-red"> ({l} vėl.)</b> : null}</a>;
+        })}
+      </div>
       <div className="card tw">
-        {shown.length === 0 ? <p className="muted">Įkėlimų dar nėra.</p> : (
+        {shown.length === 0 ? <p className="muted">Įkėlimų nėra.</p> : (
           <table className="stack">
-            <thead><tr><th>Įkelta</th><th>Objektas</th><th>Aplankas</th><th className="r">Failų</th><th>Kas įkelta</th><th>Ką keičia / kam</th></tr></thead>
+            <thead><tr><th>Įkelta</th><th>Objektas</th><th>Aplankas</th><th className="r">Failų</th><th>Kas įkelta</th><th>Ką keičia / kam</th><th>Atsakingas · CHECK</th></tr></thead>
             <tbody>
               {shown.map((u) => (
                 <tr key={u.id} className={isToday(u.uploaded_at) ? 'gc-today-row' : ''}>
@@ -159,6 +179,33 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
                     ))
                     : u.examples}</td>
                   <td className="gc-small">{u.summary}{u.audience && <><br /><span className="badge">{u.audience}</span></>}</td>
+                  <td className="gc-rev">
+                    <span className={`gc-st ${(u.status ?? 'laukia') === 'laukia' ? (late(u) ? 'late' : 'wait') : 'done'}`}>
+                      {late(u) ? 'Vėluoja' : ST[u.status ?? 'laukia']}
+                    </span>
+                    {u.reviewer && <span className="gc-small">{u.reviewer}, {u.reviewed_at ? when(u.reviewed_at) : ''}</span>}
+                    {u.review_note && <span className="gc-small"><b>Toliau:</b> {u.review_note}</span>}
+                    <details>
+                      <summary className="gc-small">Keisti</summary>
+                      <form action={reviewUpload} className="gc-revf">
+                        <input type="hidden" name="id" value={u.id} />
+                        <input type="hidden" name="back" value={qs({})} />
+                        <select name="assignee" defaultValue={u.assignee ?? ''}>
+                          <option value="">— nepriskirta</option>
+                          {PEOPLE.map((n) => <option key={n} value={n}>{n}</option>)}
+                        </select>
+                        <input type="date" name="due" defaultValue={u.due ?? ''} title="Peržiūrėti iki" />
+                        <select name="status" defaultValue={u.status ?? 'laukia'}>
+                          <option value="laukia">Laukia peržiūros</option>
+                          <option value="perziureta">✓ Peržiūrėta – pastabų nėra</option>
+                          <option value="veiksmas">✓ Peržiūrėta – reikia veiksmo</option>
+                          <option value="info">✓ Tik informacijai</option>
+                        </select>
+                        <textarea name="review_note" rows={2} defaultValue={u.review_note ?? ''} placeholder="Išvada / ką darome toliau, kas, iki kada" />
+                        <button type="submit">Išsaugoti</button>
+                      </form>
+                    </details>
+                  </td>
                 </tr>
               ))}
             </tbody>
