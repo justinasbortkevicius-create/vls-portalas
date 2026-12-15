@@ -27,3 +27,6 @@ alter table gcap_uploads add column if not exists reviewer text;
 -- Peržiūrą žymėti gali visi, kurie mato G-CAP (ne tik savininkas).
 drop policy if exists "gu review" on gcap_uploads;
 create policy "gu review" on gcap_uploads for update using (is_gcap()) with check (is_gcap());
+
+-- Kategorija pagal statybas: dokumento tipas · elementas (pvz. „Brėžinys · Perdangos“, „Ataskaita · Gaisrinė sauga“).
+alter table gcap_uploads add column if not exists category text;

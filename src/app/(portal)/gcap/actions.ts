@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { getMe, logAction } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 
-type Upload = { project: string; folder: string; uploaded_at: string; uploader?: string; files?: number; examples?: string; summary?: string; audience?: string };
+type Upload = { project: string; folder: string; uploaded_at: string; uploader?: string; files?: number; examples?: string; summary?: string; audience?: string; category?: string; assignee?: string; due?: string; status?: string };
 type Payload = { state?: Record<string, unknown>; uploads?: Upload[]; check?: { new_items?: number; summary?: string; ok?: boolean } };
 
 /**

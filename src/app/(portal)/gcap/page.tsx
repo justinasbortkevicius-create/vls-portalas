@@ -21,7 +21,7 @@ type State = {
   docs: { t: string; u: string }[];
 };
 type Upload = { id: number; project: string; folder: string; uploaded_at: string; uploader: string | null; files: number; examples: string | null; summary: string | null; audience: string | null;
-  assignee?: string | null; due?: string | null; status?: string | null; review_note?: string | null; reviewed_at?: string | null; reviewer?: string | null };
+  assignee?: string | null; due?: string | null; category?: string | null; status?: string | null; review_note?: string | null; reviewed_at?: string | null; reviewer?: string | null };
 const ST: Record<string, string> = { laukia: 'Laukia peržiūros', perziureta: '✓ Peržiūrėta', veiksmas: '✓ Peržiūrėta – reikia veiksmo', info: '✓ Tik informacijai' };
 const ymd = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vilnius' });
 type Check = { id: number; checked_at: string; new_items: number; summary: string | null; ok: boolean };
@@ -173,7 +173,7 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
                   <td>{names.get(u.project) ?? u.project}</td>
                   <td className="gc-small">{SAGAX[u.project] ? <a href={SAGAX[u.project]} target="_blank" rel="noreferrer">{u.folder} ↗</a> : u.folder}</td>
                   <td className="r">{u.files}</td>
-                  <td className="gc-small">{u.examples && SAGAX[u.project]
+                  <td className="gc-small">{u.category && <span className="gc-cat">{u.category}</span>}{u.examples && SAGAX[u.project]
                     ? u.examples.split(/;\s*|,\s+(?=[\w\d])/).filter(Boolean).map((n, i, a) => (
                       <span key={i}><FileLink name={n.trim()} href={SAGAX[u.project]} />{i < a.length - 1 ? '; ' : ''}</span>
                     ))

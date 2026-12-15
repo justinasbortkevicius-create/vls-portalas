@@ -204,3 +204,4 @@ details.inl summary{cursor:pointer;color:var(--accent);font-size:13px}
 .gc-rev{min-width:190px}.gc-st{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:10px;margin-bottom:3px}
 .gc-st.wait{background:#fbeccc;color:#7a4b00}.gc-st.late{background:#d92d20;color:#fff}.gc-st.done{background:#dcefe0;color:#1f5f2a}
 .gc-revf{display:flex;flex-direction:column;gap:4px;margin-top:4px}.gc-revf textarea{font:12px inherit;width:100%;box-sizing:border-box}
+.gc-cat{display:block;width:fit-content;font-size:12px;font-weight:600;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 7px;margin-bottom:4px}
