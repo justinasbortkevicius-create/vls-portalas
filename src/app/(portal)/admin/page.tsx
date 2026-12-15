@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
+import CopyText from '@/components/CopyText';
 import { requirePage } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { PAGES, ROLE_LABEL, type Role } from '@/lib/roles';
@@ -14,6 +16,8 @@ const SECTIONS = PAGES.filter((p) => p.href !== '/');
 export default async function Admin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requirePage('/admin');
   const sp = await searchParams;
+  let inv: { email: string; name: string; link: string } | null = null;
+  try { const c = (await cookies()).get('kvietimas')?.value; if (c && sp.ok) inv = JSON.parse(c); } catch { inv = null; }
   const owner = me.role === 'owner';
   const supabase = await createClient();
   const [{ data: users }, { data: log }, up, monday] = await Promise.all([
@@ -64,6 +68,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
 
       {sp.klaida && <div className="notice" style={{ borderLeftColor: 'var(--bad)' }}>{sp.klaida}</div>}
       {sp.ok && <div className="notice">{sp.ok}</div>}
+      {inv && (
+        <div className="card" style={{ borderLeft: '4px solid var(--accent)' }}>
+          <h2 style={{ marginTop: 0 }}>Kvietimas: {inv.email}</h2>
+          <p className="muted">Nukopijuokite ir išsiųskite iš savo pašto. Nuoroda asmeninė ir veikia vieną kartą; jei nebegalios – sukurkite kvietimą iš naujo.</p>
+          <CopyText text={inviteText(inv)} label="Kopijuoti laišką" />
+        </div>
+      )}
       <nav className="subnav">{Object.entries(FILTERS).map(([k, v]) => <Link key={k} href={k === 'visi' ? '/admin' : `/admin?f=${k}`} style={f === k ? { borderColor: 'var(--accent)' } : undefined}>{v} ({count[k as keyof typeof count]})</Link>)}</nav>
 
       <div className="adm-list">
@@ -149,4 +160,22 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
       )}
     </>
   );
+}
+
+function inviteText(i: { name: string; link: string }) {
+  const first = i.name.includes('@') ? '' : ` ${i.name.split(' ')[0]}`;
+  return `Tema: Kvietimas į SOLO Design portalą
+
+Labas${first},
+
+kviečiu prisijungti prie SOLO Design portalo – čia matysi savo darbui reikalingą informaciją (pvz., G-CAP projekto būklę).
+
+1. Atidaryk šią nuorodą (ji asmeninė ir veikia vieną kartą):
+${i.link}
+
+2. Atsidarius portalui, susikurk slaptažodį. Vėliau jungsiesi adresu https://vls-portalas.solodesign.workers.dev su savo darbo el. paštu ir slaptažodžiu.
+
+Jei nuoroda nebeveiks – parašyk, atsiųsiu naują.
+
+Justinas`;
 }
