@@ -128,14 +128,28 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
               <div key={p.id} className="card gc-obj">
                 <h3>{p.name} <span className="muted">{p.code}</span></h3>
                 <p className="gc-phase">{p.phaseNote}</p>
-                {today.some((u) => u.project === p.id) && (
-                  <>
-                    <h4 className="gc-red">NEW šiandien</h4>
-                    <ul className="gc-today">{today.filter((u) => u.project === p.id).map((u) => (
-                      <li key={u.id}><span className="gc-new">NEW</span> {u.summary || u.examples || u.folder} {SAGAX[u.project] && <a href={SAGAX[u.project]} target="_blank" rel="noreferrer">SAGAX ↗</a>}</li>
-                    ))}</ul>
-                  </>
-                )}
+                {(() => {
+                  const t = today.filter((u) => u.project === p.id && (u.status ?? 'laukia') !== 'info');
+                  const info = today.filter((u) => u.project === p.id && u.status === 'info').length;
+                  if (!t.length && !info) return null;
+                  return (
+                    <div className="gc-todaybox">
+                      <h4><span className="gc-new">NEW</span> šiandien</h4>
+                      <ul className="gc-today">{t.slice(0, 6).map((u) => (
+                        <li key={u.id}>
+                          <b>{u.category ?? u.folder.split('/').pop()}</b>
+                          {u.assignee && <span className="muted"> · {u.assignee}</span>}
+                          {u.summary && <span className="gc-sum">{u.summary.split(/(?<=\.)\s/)[0]}</span>}
+                        </li>
+                      ))}</ul>
+                      <p className="gc-small">
+                        {t.length > 6 && <>+{t.length - 6} daugiau · </>}
+                        {info > 0 && <>{info} tik informacijai · </>}
+                        <a href={`/gcap?obj=${p.id}#ikelimai`}>Visi šiandienos įkėlimai →</a>
+                      </p>
+                    </div>
+                  );
+                })()}
                 <h4>Įkelta</h4><ul>{p.uploaded.map((x) => <li key={x}>{x}</li>)}</ul>
                 <h4>Trūksta iki Design Freeze</h4><ul className="gc-miss">{p.missing.map((x) => <li key={x}>{x}</li>)}</ul>
                 <h4>Mums svarbu</h4><ul>{p.watch.map((x) => <li key={x}>{x}</li>)}</ul>
@@ -171,14 +185,15 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
                 <tr key={u.id} className={isToday(u.uploaded_at) ? 'gc-today-row' : ''}>
                   <td>{isToday(u.uploaded_at) && <span className="gc-new">NEW</span>} {when(u.uploaded_at)}<br /><span className="muted gc-small">{u.uploader}</span></td>
                   <td>{names.get(u.project) ?? u.project}</td>
-                  <td className="gc-small">{SAGAX[u.project] ? <a href={SAGAX[u.project]} target="_blank" rel="noreferrer">{u.folder} ↗</a> : u.folder}</td>
+                  <td className="gc-sm">{SAGAX[u.project] ? <a href={SAGAX[u.project]} target="_blank" rel="noreferrer">{u.folder} ↗</a> : u.folder}</td>
                   <td className="r">{u.files}</td>
-                  <td className="gc-small">{u.category && <span className="gc-cat">{u.category}</span>}{u.examples && SAGAX[u.project]
-                    ? u.examples.split(/;\s*|,\s+(?=[\w\d])/).filter(Boolean).map((n, i, a) => (
-                      <span key={i}><FileLink name={n.trim()} href={SAGAX[u.project]} />{i < a.length - 1 ? '; ' : ''}</span>
-                    ))
+                  <td className="gc-sm">{u.category && <span className="gc-cat">{u.category}</span>}{u.examples && SAGAX[u.project]
+                    ? u.examples.split(/;\s+/).filter(Boolean).map((n, i, a) => {
+                      const m = n.trim().match(/^(.*?)\s*(\(.*\))?$/) ?? [n, n, ''];
+                      return <span key={i} className="gc-file"><FileLink name={m[1]} href={SAGAX[u.project]} />{m[2] && <span className="muted"> {m[2]}</span>}{i < a.length - 1 ? '' : ''}</span>;
+                    })
                     : u.examples}</td>
-                  <td className="gc-small">{u.summary}{u.audience && <><br /><span className="badge">{u.audience}</span></>}</td>
+                  <td className="gc-sm">{u.summary}{u.audience && <><br /><span className="badge">{u.audience}</span></>}</td>
                   <td className="gc-rev">
                     <span className={`gc-st ${(u.status ?? 'laukia') === 'laukia' ? (late(u) ? 'late' : 'wait') : 'done'}`}>
                       {late(u) ? 'Vėluoja' : ST[u.status ?? 'laukia']}

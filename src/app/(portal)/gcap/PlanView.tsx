@@ -32,11 +32,11 @@ export async function PlanView({ isOwner, sp }: { isOwner: boolean; sp: Record<s
             <tbody>{impact.map((r, i) => (
               <tr key={i} className={r.isNew ? 'gc-today-row' : ''}>
                 <td><b>{r.area}</b>{r.isNew && <> <span className="gc-new">NEW</span></>}</td>
-                <td className="gc-small">{r.plan}</td>
-                <td className="gc-small">{r.sagax}{r.src && <span className="muted"> ({r.src})</span>}</td>
-                <td className="gc-small">{r.impact}</td>
+                <td className="gc-sm">{r.plan}</td>
+                <td className="gc-sm">{r.sagax}{r.src && <span className="muted"> ({r.src})</span>}</td>
+                <td className="gc-sm">{r.impact}</td>
                 <td><span className={`gc-lvl gc-lvl-${r.level}`}>{LEVEL[r.level]}</span></td>
-                <td className="gc-small">{r.who}</td>
+                <td className="gc-sm">{r.who}</td>
               </tr>
             ))}</tbody>
           </table>
