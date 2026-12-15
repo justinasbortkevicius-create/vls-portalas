@@ -12,6 +12,7 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ type, token_hash });
   if (error) return fail(`${error.message} (nuoroda galioja vieną kartą ir ribotą laiką – paprašykite naujo kvietimo)`);
-  const next = type === 'invite' || type === 'recovery' ? '/slaptazodis?naujas=1' : '/';
+  // Ši nuoroda naudojama kvietimams – po jos žmogus susikuria slaptažodį.
+  const next = '/slaptazodis?naujas=1';
   return NextResponse.redirect(new URL(next, url.origin));
 }

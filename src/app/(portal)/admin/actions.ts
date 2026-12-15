@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { cookies, headers } from 'next/headers';
 import { createServiceClient } from '@/lib/supabase/server';
 import { getMe, logAction } from '@/lib/session';
 import { PAGES, type Role } from '@/lib/roles';
@@ -16,17 +17,25 @@ export async function invite(f: FormData) {
   if (!me || !allowedRoles(me.role).includes(role) || !email) redirect(`/admin?klaida=${encodeURIComponent('Neleidžiama kviesti su šia role')}`);
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) redirect(`/admin?klaida=${encodeURIComponent('Cloudflare nenustatytas SUPABASE_SERVICE_ROLE_KEY – kvietimų siųsti negalima')}`);
   const admin = createServiceClient();
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-    data: { full_name: String(f.get('full_name') ?? '').trim() || email },
-  });
-  // Klaida rodoma puslapyje (ne bendras „server error“), kad būtų aišku, ką taisyti.
-  if (error || !data?.user) redirect(`/admin?klaida=${encodeURIComponent(`Kvietimas neišsiųstas (${email}): ${error?.message ?? 'nežinoma klaida'}`)}`);
+  const full_name = String(f.get('full_name') ?? '').trim() || email;
+  // Laiško Supabase nesiunčia (nemokamas paštas siunčia tik komandai) – sugeneruojame nuorodą, ją išsiunčia kviečiantysis.
+  let { data, error } = await admin.auth.admin.generateLink({ type: 'invite', email, options: { data: { full_name } } });
+  let kind: 'invite' | 'magiclink' = 'invite';
+  if (error && /already|registered|exists/i.test(error.message)) {
+    ({ data, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email }));
+    kind = 'magiclink';
+  }
+  if (error || !data?.user || !data.properties?.hashed_token) redirect(`/admin?klaida=${encodeURIComponent(`Kvietimas nesukurtas (${email}): ${error?.message ?? 'nežinoma klaida'}`)}`);
+  const h = await headers();
+  const origin = process.env.PORTAL_URL || `https://${h.get('host')}`;
+  const link = `${origin}/auth/confirm?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=${kind}`;
+  (await cookies()).set('kvietimas', JSON.stringify({ email, name: full_name, link }), { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 900, path: '/admin' });
   await admin.from('profiles').update({ role }).eq('id', data.user.id);
   const pages = f.getAll('page').map(String).filter((h) => PAGES.some((p) => p.href === h));
   if (me.role === 'owner' && pages.length) await admin.from('user_pages').upsert({ user_id: data.user.id, pages, updated_by: me.id });
   await logAction('invite', 'profiles', data.user.id, { email, role, pages });
   revalidatePath('/admin');
-  redirect(`/admin?ok=${encodeURIComponent(`Kvietimas išsiųstas: ${email}`)}`);
+  redirect(`/admin?ok=${encodeURIComponent(`Kvietimas paruoštas: ${email} – nukopijuokite tekstą žemiau ir išsiųskite`)}`);
 }
 
 export async function setRole(f: FormData) {
