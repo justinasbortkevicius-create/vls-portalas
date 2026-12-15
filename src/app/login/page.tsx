@@ -25,7 +25,7 @@ export default function Login() {
       if (!prof) return setMsg('Slaptažodis teisingas, bet profilis nerastas (reikia paleisti setup.sql arba sukurti vartotoją iš naujo).');
       if (!prof.active) return setMsg('Slaptažodis teisingas, bet vartotojas išjungtas.');
       setMsg(`Prisijungta (rolė: ${prof.role}). Kraunama...`);
-      window.location.href = '/';
+      window.location.href = u.user?.user_metadata?.must_change_password ? '/slaptazodis?naujas=1' : '/';
       return;
     }
     // shouldCreateUser: false – prisijungti gali tik pakviesti žmonės.
