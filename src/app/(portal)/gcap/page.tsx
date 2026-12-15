@@ -185,7 +185,7 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
                 <tr key={u.id} className={isToday(u.uploaded_at) ? 'gc-today-row' : ''}>
                   <td>{isToday(u.uploaded_at) && <span className="gc-new">NEW</span>} {when(u.uploaded_at)}<br /><span className="muted gc-small">{u.uploader}</span></td>
                   <td>{names.get(u.project) ?? u.project}</td>
-                  <td className="gc-sm">{SAGAX[u.project] ? <a href={SAGAX[u.project]} target="_blank" rel="noreferrer">{u.folder} ↗</a> : u.folder}</td>
+                  <td className="gc-sm gc-fold" title={u.folder}>{(() => { const f = u.folder.split(/\s*\/\s*/).slice(-2).join(' / '); return SAGAX[u.project] ? <a href={SAGAX[u.project]} target="_blank" rel="noreferrer">{f} ↗</a> : f; })()}</td>
                   <td className="r">{u.files}</td>
                   <td className="gc-sm">{u.category && <span className="gc-cat">{u.category}</span>}{u.examples && SAGAX[u.project]
                     ? u.examples.split(/;\s+/).filter(Boolean).map((n, i, a) => {

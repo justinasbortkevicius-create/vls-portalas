@@ -213,3 +213,6 @@ details.inl summary{cursor:pointer;color:var(--accent);font-size:13px}
 .gc-today{margin:0;padding-left:16px}.gc-today li{margin:4px 0;font-size:13.5px}.gc-today li::marker{color:#e5534b}
 .gc-sum{display:block;font-size:12.5px;color:var(--muted);line-height:1.35}
 .gc-todaybox .gc-small{margin:6px 0 0}
+.gc-fold{max-width:200px;color:var(--muted)}.gc-fold a{color:var(--muted)}
+table.stack td.gc-sm:has(.gc-cat){min-width:280px}
+.gc-rev{min-width:200px}
