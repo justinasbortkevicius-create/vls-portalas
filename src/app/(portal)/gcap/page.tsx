@@ -55,7 +55,7 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
       <div>
         <h1>G-CAP Inland</h1>
         <p className="muted">
-          SAGAX (FEPS) būklė pagal objektus ir LPH.
+          SAGAX (FEPS) būklė pagal objektus ir LPH. <a href="/gcap/planas">Darbų planas ir SAGAX poveikis jam →</a>
         </p>
       </div>
       <div className={`card gc-check ${lastCheck && !lastCheck.ok ? 'bad' : ''}`}>
