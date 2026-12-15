@@ -35,6 +35,20 @@ create table if not exists gcap_checks (
   ok boolean not null default true       -- false: SAGAX nepasiekiamas / reikia prisijungti
 );
 
+-- Skilčių prieiga pagal žmogų (tas pats kaip 0008; sukuriama, jei 0008 dar nepaleista)
+create table if not exists user_pages (
+  user_id uuid primary key references auth.users on delete cascade,
+  pages text[] not null default '{}',
+  updated_by uuid references auth.users default auth.uid(),
+  updated_at timestamptz not null default now()
+);
+alter table user_pages enable row level security;
+drop policy if exists "up read" on user_pages;
+create policy "up read" on user_pages for select using (user_id = auth.uid() or has_role('owner','facility_admin'));
+drop policy if exists "up write" on user_pages;
+create policy "up write" on user_pages for all using (has_role('owner')) with check (has_role('owner'));
+grant select, insert, update, delete on user_pages to authenticated;
+
 create or replace function is_gcap() returns boolean language sql stable security definer set search_path = public as $$
   select has_role('owner','manager')
       or exists (select 1 from user_pages where user_id = auth.uid() and '/gcap' = any(pages))
