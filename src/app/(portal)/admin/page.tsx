@@ -5,7 +5,7 @@ import { requirePage } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { PAGES, ROLE_LABEL, type Role } from '@/lib/roles';
 import { people, type Person } from '@/lib/timesheet';
-import { invite, setActive, setPages, setRole } from './actions';
+import { invite, resetPassword, setActive, setPages, setRole } from './actions';
 
 type Prof = { id: string; email: string; full_name: string | null; role: Role; active: boolean };
 type Row = { key: string; name: string; email: string; inMonday: boolean; prof: Prof | null; pages: string[] | null };
@@ -16,7 +16,7 @@ const SECTIONS = PAGES.filter((p) => p.href !== '/');
 export default async function Admin({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requirePage('/admin');
   const sp = await searchParams;
-  let inv: { email: string; name: string; link: string } | null = null;
+  let inv: { email: string; name: string; text: string } | null = null;
   try { const c = (await cookies()).get('kvietimas')?.value; if (c && sp.ok) inv = JSON.parse(c); } catch { inv = null; }
   const owner = me.role === 'owner';
   const supabase = await createClient();
@@ -71,8 +71,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
       {inv && (
         <div className="card" style={{ borderLeft: '4px solid var(--accent)' }}>
           <h2 style={{ marginTop: 0 }}>Kvietimas: {inv.email}</h2>
-          <p className="muted">Nukopijuokite ir išsiųskite iš savo pašto. Nuoroda asmeninė ir veikia vieną kartą; jei nebegalios – sukurkite kvietimą iš naujo.</p>
-          <CopyText text={inviteText(inv)} label="Kopijuoti laišką" />
+          <p className="muted">Automatiškai išsiųsti nepavyko (nenustatytas Microsoft 365 paštas) – nukopijuokite ir išsiųskite iš savo pašto.</p>
+          <CopyText text={inv.text} label="Kopijuoti laišką" />
         </div>
       )}
       <nav className="subnav">{Object.entries(FILTERS).map(([k, v]) => <Link key={k} href={k === 'visi' ? '/admin' : `/admin?f=${k}`} style={f === k ? { borderColor: 'var(--accent)' } : undefined}>{v} ({count[k as keyof typeof count]})</Link>)}</nav>
@@ -104,7 +104,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
                       <p className="muted">Skiltys: nieko nežymėkite – matys pagal rolę. Pažymėkite – matys tik pažymėtas.</p>
                       {pageBoxes([], 'employee')}
                     </>}
-                    <button>Pakviesti į portalą</button>
+                    <button>Sukurti prieigą ir išsiųsti slaptažodį</button>
                   </form>
                 ) : (
                   <>
@@ -129,9 +129,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
                         <form action={setActive}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="active" value={String(!p.active)} />
                           <button className="ghost">{p.active ? 'Išjungti prieigą' : 'Įjungti prieigą'}</button></form>
                       )}
-                      {p.id !== me.id && p.active && (owner || p.role === 'employee') && (
-                        <form action={invite}><input type="hidden" name="email" value={p.email} /><input type="hidden" name="full_name" value={p.full_name ?? r.name} /><input type="hidden" name="role" value={p.role} />
-                          <button className="ghost">Prisijungimo nuoroda</button></form>
+                      {p.id !== me.id && (owner || p.role === 'employee') && (
+                        <form action={resetPassword}><input type="hidden" name="id" value={p.id} />
+                          <button className="ghost">Naujas slaptažodis ir laiškas</button></form>
                       )}
                     </div>
                   </>
@@ -149,7 +149,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
           <label>El. paštas<input type="email" name="email" required /></label>
           <label>Vardas, pavardė<input name="full_name" /></label>
           <label>Rolė<select name="role">{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></label>
-          <button>Siųsti kvietimą</button>
+          <button>Sukurti prieigą ir išsiųsti slaptažodį</button>
         </form>
       </details>
 
@@ -164,22 +164,4 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
       )}
     </>
   );
-}
-
-function inviteText(i: { name: string; link: string }) {
-  const first = i.name.includes('@') ? '' : ` ${i.name.split(' ')[0]}`;
-  return `Tema: Kvietimas į SOLO Design portalą
-
-Labas${first},
-
-kviečiu prisijungti prie SOLO Design portalo – čia matysi savo darbui reikalingą informaciją (pvz., G-CAP projekto būklę).
-
-1. Atidaryk šią nuorodą (ji asmeninė ir veikia vieną kartą):
-${i.link}
-
-2. Atsidarius portalui, susikurk slaptažodį. Vėliau jungsiesi adresu https://vls-portalas.solodesign.workers.dev su savo darbo el. paštu ir slaptažodžiu.
-
-Jei nuoroda nebeveiks – parašyk, atsiųsiu naują.
-
-Justinas`;
 }

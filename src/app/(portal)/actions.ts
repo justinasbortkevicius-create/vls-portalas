@@ -15,7 +15,7 @@ export async function setPassword(f: FormData) {
   if (p1.length < 8) redirect(`/slaptazodis?klaida=${encodeURIComponent('Slaptažodis per trumpas (bent 8 simboliai)')}`);
   if (p1 !== p2) redirect(`/slaptazodis?klaida=${encodeURIComponent('Slaptažodžiai nesutampa')}`);
   const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password: p1 });
+  const { error } = await supabase.auth.updateUser({ password: p1, data: { must_change_password: false } });
   if (error) redirect(`/slaptazodis?klaida=${encodeURIComponent(error.message)}`);
   redirect('/slaptazodis?ok=1');
 }
