@@ -22,6 +22,14 @@ type Check = { id: number; checked_at: string; new_items: number; summary: strin
 const dt = new Intl.DateTimeFormat('lt-LT', { timeZone: 'Europe/Vilnius', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 const when = (s: string) => dt.format(new Date(s));
 const MARK: Record<Mark, string> = { y: 'Yra', p: 'Dalinai', n: 'Nėra', x: '—' };
+const SAGAX: Record<string, string> = {
+  VOLK: 'https://sagax.feps.info/planung/a1451e8e-6e04-4ea8-b85a-074f551e73c3?tab=dokumente',
+  ALT: 'https://sagax.feps.info/planung/2f68065c-b970-46e3-8fa2-d222737430a3?tab=dokumente',
+  NIEN: 'https://sagax.feps.info/planung/8fb68b46-fd35-4867-9a52-d0167bef7525?tab=dokumente',
+  BASIS: 'https://sagax.feps.info/planung/ca6a44b1-7682-49f4-8084-67f76062f763?tab=dokumente',
+};
+const day = new Intl.DateTimeFormat('lt-LT', { timeZone: 'Europe/Vilnius', year: 'numeric', month: '2-digit', day: '2-digit' });
+const isToday = (s: string) => day.format(new Date(s)) === day.format(new Date());
 
 export default async function Gcap({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requirePage('/gcap');
@@ -39,6 +47,7 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
   const names = new Map((s?.projects ?? []).map((p) => [p.id, p.name]));
   const shown = uploads.filter((u) => !obj || u.project === obj);
   const lastCheck = checks[0];
+  const today = uploads.filter((u) => isToday(u.uploaded_at));
 
   return (
     <>
@@ -51,6 +60,7 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
       <div className={`card gc-check ${lastCheck && !lastCheck.ok ? 'bad' : ''}`}>
         <div><span className="muted">Paskutinis SAGAX tikrinimas</span><b>{lastCheck ? when(lastCheck.checked_at) : '—'}</b></div>
         <div><span className="muted">Rezultatas</span><b>{!lastCheck ? '—' : lastCheck.ok ? `${lastCheck.new_items} nauj. įkėlimų` : 'Nepavyko'}</b></div>
+        <div><span className="muted">Šiandien nauja</span><b className={today.length ? 'gc-red' : ''}>{today.length} įkėlim.</b></div>
         <div><span className="muted">Tikrinama</span><b>Kas valandą, d. d. 7:40–17:40</b></div>
         {lastCheck?.summary && <p className="gc-small">{lastCheck.summary}</p>}
       </div>
@@ -101,10 +111,19 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
               <div key={p.id} className="card gc-obj">
                 <h3>{p.name} <span className="muted">{p.code}</span></h3>
                 <p className="gc-phase">{p.phaseNote}</p>
+                {today.some((u) => u.project === p.id) && (
+                  <>
+                    <h4 className="gc-red">NEW šiandien</h4>
+                    <ul className="gc-today">{today.filter((u) => u.project === p.id).map((u) => (
+                      <li key={u.id}><span className="gc-new">NEW</span> {u.summary || u.examples || u.folder} {SAGAX[u.project] && <a href={SAGAX[u.project]} target="_blank" rel="noreferrer">SAGAX ↗</a>}</li>
+                    ))}</ul>
+                  </>
+                )}
                 <h4>Įkelta</h4><ul>{p.uploaded.map((x) => <li key={x}>{x}</li>)}</ul>
                 <h4>Trūksta iki Design Freeze</h4><ul className="gc-miss">{p.missing.map((x) => <li key={x}>{x}</li>)}</ul>
                 <h4>Mums svarbu</h4><ul>{p.watch.map((x) => <li key={x}>{x}</li>)}</ul>
                 <a href={`/gcap?obj=${p.id}#ikelimai`}>Šio objekto įkėlimai →</a>
+                {SAGAX[p.id] && <> · <a href={SAGAX[p.id]} target="_blank" rel="noreferrer">Atidaryti SAGAX ↗</a></>}
               </div>
             ))}
           </div>
@@ -122,10 +141,10 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
             <thead><tr><th>Įkelta</th><th>Objektas</th><th>Aplankas</th><th className="r">Failų</th><th>Kas įkelta</th><th>Ką keičia / kam</th></tr></thead>
             <tbody>
               {shown.map((u) => (
-                <tr key={u.id}>
-                  <td>{when(u.uploaded_at)}<br /><span className="muted gc-small">{u.uploader}</span></td>
+                <tr key={u.id} className={isToday(u.uploaded_at) ? 'gc-today-row' : ''}>
+                  <td>{isToday(u.uploaded_at) && <span className="gc-new">NEW</span>} {when(u.uploaded_at)}<br /><span className="muted gc-small">{u.uploader}</span></td>
                   <td>{names.get(u.project) ?? u.project}</td>
-                  <td className="gc-small">{u.folder}</td>
+                  <td className="gc-small">{SAGAX[u.project] ? <a href={SAGAX[u.project]} target="_blank" rel="noreferrer">{u.folder} ↗</a> : u.folder}</td>
                   <td className="r">{u.files}</td>
                   <td className="gc-small">{u.examples}</td>
                   <td className="gc-small">{u.summary}{u.audience && <><br /><span className="badge">{u.audience}</span></>}</td>
