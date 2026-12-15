@@ -24,6 +24,7 @@ export default async function PortalLayout({ children }: { children: React.React
         ))}
         <div className="me">
           {me.full_name ?? me.email}<br />{ROLE_LABEL[me.role]}
+          <br /><Link href="/slaptazodis">Keisti slaptažodį</Link>
           <form action={signOut}><button className="ghost" style={{ marginTop: 8, padding: '3px 10px' }}>Atsijungti</button></form>
         </div>
       </nav>
