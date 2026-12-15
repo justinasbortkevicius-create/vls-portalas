@@ -138,19 +138,6 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
 
       {s && (
         <>
-          <div className="two gc-two">
-            <div className="card">
-              <h2>Kas ką vertina</h2>
-              {s.team.map((t) => (
-                <div key={t.who} className="gc-team"><b>{t.who}</b><div>{t.role}</div><div className="muted gc-small">Žiūri: {t.look}</div></div>
-              ))}
-            </div>
-            <div className="card">
-              <h2>Atviri klausimai Sweco / FEPS</h2>
-              <ol className="gc-q">{s.questions.map((q) => <li key={q}>{q}</li>)}</ol>
-            </div>
-          </div>
-
           <h2>Sprendinių pokyčiai prieš mūsų pasiūlymą 26-022.1</h2>
           <div className="card tw">
             <table className="stack">
@@ -169,11 +156,6 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
                   <li key={c.id}><b>{when(c.checked_at)}</b> · {c.ok ? `${c.new_items} nauj.` : 'nepavyko'}{c.summary && <> – {c.summary}</>}</li>
                 ))}</ul>
               )}
-            </div>
-            <div className="card">
-              <h2>Analizės dokumentai</h2>
-              <ul>{s.docs.map((d) => <li key={d.u}><a href={d.u} target="_blank" rel="noreferrer">{d.t}</a></li>)}</ul>
-              <p className="muted gc-small">Dokumentai claude.ai – atsidaro tiems, kam jie pasidalinti.</p>
             </div>
           </div>
         </>
