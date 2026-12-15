@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { cookies, headers } from 'next/headers';
-import { createServiceClient } from '@/lib/supabase/server';
+import { createClient, createServiceClient } from '@/lib/supabase/server';
 import { getMe, logAction } from '@/lib/session';
 import { PAGES, type Role } from '@/lib/roles';
 
@@ -38,40 +38,79 @@ export async function invite(f: FormData) {
   redirect(`/admin?ok=${encodeURIComponent(`Kvietimas paruoštas: ${email} – nukopijuokite tekstą žemiau ir išsiųskite`)}`);
 }
 
+type DB = Awaited<ReturnType<typeof createClient>>;
+const fail = (msg: string): never => redirect(`/admin?klaida=${encodeURIComponent(msg)}`);
+
+/**
+ * Pakeitimą bando su serverio raktu, o jei jo nėra arba jam trūksta teisių – su prisijungusio
+ * savininko sesija (RLS leidžia savininkui keisti profiles ir user_pages). Grąžina klaidą arba null.
+ */
+async function write(run: (db: DB) => PromiseLike<{ error: { message: string } | null; data?: unknown }>): Promise<string | null> {
+  const errors: string[] = [];
+  const clients: (() => Promise<DB>)[] = [];
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY) clients.push(async () => createServiceClient() as unknown as DB);
+  clients.push(createClient);
+  for (const make of clients) {
+    try {
+      const { error, data } = await run(await make());
+      if (error) { errors.push(error.message); continue; }
+      if (Array.isArray(data) && data.length === 0) { errors.push('įrašas nepakeistas (nėra teisių arba vartotojas nerastas)'); continue; }
+      return null;
+    } catch (e) { errors.push(e instanceof Error ? e.message : String(e)); }
+  }
+  return errors.join('; ') || 'nežinoma klaida';
+}
+
 export async function setRole(f: FormData) {
   const me = await getMe();
-  if (me?.role !== 'owner') throw new Error('Roles keičia tik savininkas');
+  if (me?.role !== 'owner') fail('Roles keičia tik savininkas');
   const id = String(f.get('id')), role = String(f.get('role')) as Role;
-  if (!ALL.includes(role)) throw new Error('Bloga rolė');
-  await createServiceClient().from('profiles').update({ role }).eq('id', id);
+  if (!ALL.includes(role)) fail('Bloga rolė');
+  const err = await write((db) => db.from('profiles').update({ role }).eq('id', id).select('id'));
+  if (err) fail(`Rolė nepakeista: ${err}`);
   await logAction('role_change', 'profiles', id, { role });
   revalidatePath('/admin');
+  redirect(`/admin?ok=${encodeURIComponent('Rolė pakeista')}`);
 }
 
 export async function setActive(f: FormData) {
   const me = await getMe();
   const id = String(f.get('id')), active = f.get('active') === 'true';
-  const admin = createServiceClient();
-  const { data: target } = await admin.from('profiles').select('role').eq('id', id).single();
-  if (!me || id === me.id) throw new Error('Neleidžiama');
-  if (me.role !== 'owner' && !(me.role === 'facility_admin' && target?.role === 'employee')) throw new Error('Neleidžiama');
-  await admin.from('profiles').update({ active }).eq('id', id);
+  if (!me || id === me.id) fail('Savo prieigos keisti negalima');
+  if (me!.role !== 'owner') {
+    // Ūkio administratorius gali įjungti / išjungti tik darbuotojus.
+    const { data: target } = await (await createClient()).from('profiles').select('role').eq('id', id).single();
+    if (!(me!.role === 'facility_admin' && target?.role === 'employee')) fail('Neleidžiama keisti šio vartotojo prieigos');
+  }
+  const err = await write((db) => db.from('profiles').update({ active }).eq('id', id).select('id'));
+  if (err) fail(`Prieiga nepakeista: ${err}`);
   await logAction(active ? 'activate' : 'deactivate', 'profiles', id);
   revalidatePath('/admin');
+  redirect(`/admin?ok=${encodeURIComponent(active ? 'Prieiga įjungta' : 'Prieiga išjungta')}`);
 }
 
 /** Savininkas nustato, kurias skiltis žmogus mato. „Pagal rolę“ arba tuščias sąrašas – įrašas pašalinamas. */
 export async function setPages(f: FormData) {
   const me = await getMe();
-  if (me?.role !== 'owner') throw new Error('Skiltis nustato tik savininkas');
+  if (me?.role !== 'owner') fail('Skiltis nustato tik savininkas');
   const id = String(f.get('id'));
   const pages = f.getAll('page').map(String).filter((h) => PAGES.some((p) => p.href === h));
-  const admin = createServiceClient();
-  if (f.get('mode') === 'role' || !pages.length) await admin.from('user_pages').delete().eq('user_id', id);
-  else {
-    const { error } = await admin.from('user_pages').upsert({ user_id: id, pages, updated_by: me.id, updated_at: new Date().toISOString() });
-    if (error) redirect(`/admin?klaida=${encodeURIComponent(`Skiltys neišsaugotos: ${error.message}. Ar paleista migracija 0008_pardavimai.sql?`)}`);
+  let byRole = f.get('mode') === 'role' || !pages.length;
+  if (byRole && pages.length) {
+    // Pažymėjo varneles, bet paliko „Pagal rolę“: jei žymėjimas skiriasi nuo rolės ir individualių skilčių dar nėra – saugome pažymėtas.
+    const db = await createClient();
+    const [{ data: prof }, { data: cur }] = await Promise.all([
+      db.from('profiles').select('role').eq('id', id).single(),
+      db.from('user_pages').select('pages').eq('user_id', id).maybeSingle(),
+    ]);
+    const roleSet = PAGES.filter((p) => p.href !== '/' && prof && p.roles.includes(prof.role as Role)).map((p) => p.href).sort().join();
+    if (!cur?.pages?.length && roleSet !== [...pages].sort().join()) byRole = false;
   }
-  await logAction('update', 'user_pages', id, { pages: f.get('mode') === 'role' ? 'pagal rolę' : pages });
+  const err = byRole
+    ? await write((db) => db.from('user_pages').delete().eq('user_id', id))
+    : await write((db) => db.from('user_pages').upsert({ user_id: id, pages, updated_by: me!.id, updated_at: new Date().toISOString() }).select('user_id'));
+  if (err) fail(`Skiltys neišsaugotos: ${err}`);
+  await logAction('update', 'user_pages', id, { pages: byRole ? 'pagal rolę' : pages });
   revalidatePath('/admin');
+  redirect(`/admin?ok=${encodeURIComponent(byRole ? 'Skiltys: pagal rolę' : 'Skiltys išsaugotos')}`);
 }
