@@ -188,3 +188,7 @@ details.inl summary{cursor:pointer;color:var(--accent);font-size:13px}
 .gc-two{margin-top:14px}
 .gc-team{padding:8px 0;border-bottom:1px solid var(--line)}.gc-team:last-child{border:0}
 .gc-admin{margin-top:14px}.gc-admin textarea{width:100%;font:12px ui-monospace,monospace;margin:8px 0;box-sizing:border-box}
+.gc-check{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:baseline;border-left:4px solid var(--ok)}
+.gc-check.bad{border-left-color:var(--bad)}
+.gc-check div{display:flex;flex-direction:column}.gc-check b{font-size:18px}
+.gc-check p{flex-basis:100%;margin:0}
