@@ -1,6 +1,7 @@
 import { requirePage } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { ingest } from './actions';
+import { FileLink } from './FileLink';
 
 type Mark = 'y' | 'p' | 'n' | 'x';
 type Project = {
@@ -146,7 +147,11 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
                   <td>{names.get(u.project) ?? u.project}</td>
                   <td className="gc-small">{SAGAX[u.project] ? <a href={SAGAX[u.project]} target="_blank" rel="noreferrer">{u.folder} ↗</a> : u.folder}</td>
                   <td className="r">{u.files}</td>
-                  <td className="gc-small">{u.examples}</td>
+                  <td className="gc-small">{u.examples && SAGAX[u.project]
+                    ? u.examples.split(/;\s*|,\s+(?=[\w\d])/).filter(Boolean).map((n, i, a) => (
+                      <span key={i}><FileLink name={n.trim()} href={SAGAX[u.project]} />{i < a.length - 1 ? '; ' : ''}</span>
+                    ))
+                    : u.examples}</td>
                   <td className="gc-small">{u.summary}{u.audience && <><br /><span className="badge">{u.audience}</span></>}</td>
                 </tr>
               ))}
