@@ -157,11 +157,6 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
                 ))}</ul>
               )}
             </div>
-            <div className="card">
-              <h2>Analizės dokumentai</h2>
-              <ul>{s.docs.map((d) => <li key={d.u}><a href={d.u} target="_blank" rel="noreferrer">{d.t}</a></li>)}</ul>
-              <p className="muted gc-small">Dokumentai claude.ai – atsidaro tiems, kam jie pasidalinti.</p>
-            </div>
           </div>
         </>
       )}
