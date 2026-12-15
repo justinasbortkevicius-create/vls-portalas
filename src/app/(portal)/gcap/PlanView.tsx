@@ -49,7 +49,7 @@ export async function PlanView({ isOwner, sp }: { isOwner: boolean; sp: Record<s
       {plan && (
         <>
           <p className="muted gc-small">{plan.title}{plan.revision ? ` · ${plan.revision}` : ''}{plan.source ? ` · ${plan.source}` : ''} · įkelta {dt.format(new Date(plan.updated_at))}</p>
-          <iframe className="gc-plan" title={plan.title} srcDoc={plan.html} sandbox="allow-scripts" />
+          <iframe className="gc-plan" title={plan.title} srcDoc={plan.html} sandbox="allow-scripts allow-same-origin" />
         </>
       )}
 
