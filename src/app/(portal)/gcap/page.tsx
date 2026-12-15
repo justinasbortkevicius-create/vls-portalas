@@ -182,6 +182,12 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
             <textarea name="json" rows={8} placeholder='{"state": {...}, "uploads": [...], "check": {"new_items": 0, "summary": "..."}}' />
             <button type="submit">Įkelti</button>
           </form>
+          {s && (
+            <>
+              <p className="muted gc-small">Dabartinė būklė (state) – keičiant objektų fazę ar matricą, siųsti visą pataisytą:</p>
+              <textarea id="gcap-state" readOnly rows={6} defaultValue={JSON.stringify(s)} />
+            </>
+          )}
         </details>
       )}
     </>
