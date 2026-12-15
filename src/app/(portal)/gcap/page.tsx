@@ -1,6 +1,10 @@
 import { requirePage } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { ingest } from './actions';
+import { FileLink } from './FileLink';
+import { PlanView } from './PlanView';
+import { reviewUpload } from './reviewActions';
+import { PEOPLE } from './people';
 
 type Mark = 'y' | 'p' | 'n' | 'x';
 type Project = {
@@ -16,12 +20,23 @@ type State = {
   changes: { el: string; offer: string; now: string; src: string }[];
   docs: { t: string; u: string }[];
 };
-type Upload = { id: number; project: string; folder: string; uploaded_at: string; uploader: string | null; files: number; examples: string | null; summary: string | null; audience: string | null };
+type Upload = { id: number; project: string; folder: string; uploaded_at: string; uploader: string | null; files: number; examples: string | null; summary: string | null; audience: string | null;
+  assignee?: string | null; due?: string | null; category?: string | null; status?: string | null; review_note?: string | null; reviewed_at?: string | null; reviewer?: string | null };
+const ST: Record<string, string> = { laukia: 'Laukia peržiūros', perziureta: '✓ Peržiūrėta', veiksmas: '✓ Peržiūrėta – reikia veiksmo', info: '✓ Tik informacijai' };
+const ymd = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vilnius' });
 type Check = { id: number; checked_at: string; new_items: number; summary: string | null; ok: boolean };
 
 const dt = new Intl.DateTimeFormat('lt-LT', { timeZone: 'Europe/Vilnius', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 const when = (s: string) => dt.format(new Date(s));
 const MARK: Record<Mark, string> = { y: 'Yra', p: 'Dalinai', n: 'Nėra', x: '—' };
+const SAGAX: Record<string, string> = {
+  VOLK: 'https://sagax.feps.info/planung/a1451e8e-6e04-4ea8-b85a-074f551e73c3?tab=dokumente',
+  ALT: 'https://sagax.feps.info/planung/2f68065c-b970-46e3-8fa2-d222737430a3?tab=dokumente',
+  NIEN: 'https://sagax.feps.info/planung/8fb68b46-fd35-4867-9a52-d0167bef7525?tab=dokumente',
+  BASIS: 'https://sagax.feps.info/planung/ca6a44b1-7682-49f4-8084-67f76062f763?tab=dokumente',
+};
+const day = new Intl.DateTimeFormat('lt-LT', { timeZone: 'Europe/Vilnius', year: 'numeric', month: '2-digit', day: '2-digit' });
+const isToday = (s: string) => day.format(new Date(s)) === day.format(new Date());
 
 export default async function Gcap({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requirePage('/gcap');
@@ -37,8 +52,14 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
   const checks = (ch ?? []) as Check[];
   const obj = sp.obj ?? '';
   const names = new Map((s?.projects ?? []).map((p) => [p.id, p.name]));
-  const shown = uploads.filter((u) => !obj || u.project === obj);
+  const who = sp.who ?? '';
+  const open = (u: Upload) => (u.status ?? 'laukia') === 'laukia' && !!u.assignee;
+  const todayYmd = ymd.format(new Date());
+  const late = (u: Upload) => open(u) && !!u.due && u.due < todayYmd;
+  const shown = uploads.filter((u) => (!obj || u.project === obj) && (!who || (who === 'atviri' ? open(u) : u.assignee === who)));
+  const qs = (o: Record<string, string>) => '/gcap?' + new URLSearchParams(Object.entries({ obj, who, ...o }).filter(([, v]) => v)).toString() + '#ikelimai';
   const lastCheck = checks[0];
+  const today = uploads.filter((u) => isToday(u.uploaded_at));
 
   return (
     <>
@@ -48,9 +69,15 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
           SAGAX (FEPS) būklė pagal objektus ir LPH.
         </p>
       </div>
+      <div className="row gc-filter gc-tabs">
+        <a className={sp.view !== 'planas' ? 'on' : ''} href="/gcap">SAGAX būklė</a>
+        <a className={sp.view === 'planas' ? 'on' : ''} href="/gcap?view=planas">Darbų planas ir grafikas</a>
+      </div>
+      {sp.view === 'planas' ? <PlanView isOwner={me.role === 'owner'} sp={sp} /> : (<>
       <div className={`card gc-check ${lastCheck && !lastCheck.ok ? 'bad' : ''}`}>
         <div><span className="muted">Paskutinis SAGAX tikrinimas</span><b>{lastCheck ? when(lastCheck.checked_at) : '—'}</b></div>
         <div><span className="muted">Rezultatas</span><b>{!lastCheck ? '—' : lastCheck.ok ? `${lastCheck.new_items} nauj. įkėlimų` : 'Nepavyko'}</b></div>
+        <div><span className="muted">Šiandien nauja</span><b className={today.length ? 'gc-red' : ''}>{today.length} įkėlim.</b></div>
         <div><span className="muted">Tikrinama</span><b>Kas valandą, d. d. 7:40–17:40</b></div>
         {lastCheck?.summary && <p className="gc-small">{lastCheck.summary}</p>}
       </div>
@@ -101,10 +128,19 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
               <div key={p.id} className="card gc-obj">
                 <h3>{p.name} <span className="muted">{p.code}</span></h3>
                 <p className="gc-phase">{p.phaseNote}</p>
+                {today.some((u) => u.project === p.id) && (
+                  <>
+                    <h4 className="gc-red">NEW šiandien</h4>
+                    <ul className="gc-today">{today.filter((u) => u.project === p.id).map((u) => (
+                      <li key={u.id}><span className="gc-new">NEW</span> {u.summary || u.examples || u.folder} {SAGAX[u.project] && <a href={SAGAX[u.project]} target="_blank" rel="noreferrer">SAGAX ↗</a>}</li>
+                    ))}</ul>
+                  </>
+                )}
                 <h4>Įkelta</h4><ul>{p.uploaded.map((x) => <li key={x}>{x}</li>)}</ul>
                 <h4>Trūksta iki Design Freeze</h4><ul className="gc-miss">{p.missing.map((x) => <li key={x}>{x}</li>)}</ul>
                 <h4>Mums svarbu</h4><ul>{p.watch.map((x) => <li key={x}>{x}</li>)}</ul>
                 <a href={`/gcap?obj=${p.id}#ikelimai`}>Šio objekto įkėlimai →</a>
+                {SAGAX[p.id] && <> · <a href={SAGAX[p.id]} target="_blank" rel="noreferrer">Atidaryti SAGAX ↗</a></>}
               </div>
             ))}
           </div>
@@ -116,19 +152,60 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
         <a className={!obj ? 'on' : ''} href="/gcap#ikelimai">Visi</a>
         {[...names].map(([id, n]) => <a key={id} className={obj === id ? 'on' : ''} href={`/gcap?obj=${id}#ikelimai`}>{n}</a>)}
       </div>
+      <div className="row gc-filter">
+        <span className="muted gc-small">Atsakingas:</span>
+        <a className={!who ? 'on' : ''} href={qs({ who: '' })}>Visi</a>
+        <a className={who === 'atviri' ? 'on' : ''} href={qs({ who: 'atviri' })}>Neperžiūrėti ({uploads.filter(open).length})</a>
+        {PEOPLE.map((n) => {
+          const o = uploads.filter((u) => u.assignee === n && open(u)).length;
+          const l = uploads.filter((u) => u.assignee === n && late(u)).length;
+          return <a key={n} className={who === n ? 'on' : ''} href={qs({ who: n })}>{n}{o ? ` · ${o}` : ''}{l ? <b className="gc-red"> ({l} vėl.)</b> : null}</a>;
+        })}
+      </div>
       <div className="card tw">
-        {shown.length === 0 ? <p className="muted">Įkėlimų dar nėra.</p> : (
+        {shown.length === 0 ? <p className="muted">Įkėlimų nėra.</p> : (
           <table className="stack">
-            <thead><tr><th>Įkelta</th><th>Objektas</th><th>Aplankas</th><th className="r">Failų</th><th>Kas įkelta</th><th>Ką keičia / kam</th></tr></thead>
+            <thead><tr><th>Įkelta</th><th>Objektas</th><th>Aplankas</th><th className="r">Failų</th><th>Kas įkelta</th><th>Ką keičia / kam</th><th>Atsakingas · CHECK</th></tr></thead>
             <tbody>
               {shown.map((u) => (
-                <tr key={u.id}>
-                  <td>{when(u.uploaded_at)}<br /><span className="muted gc-small">{u.uploader}</span></td>
+                <tr key={u.id} className={isToday(u.uploaded_at) ? 'gc-today-row' : ''}>
+                  <td>{isToday(u.uploaded_at) && <span className="gc-new">NEW</span>} {when(u.uploaded_at)}<br /><span className="muted gc-small">{u.uploader}</span></td>
                   <td>{names.get(u.project) ?? u.project}</td>
-                  <td className="gc-small">{u.folder}</td>
+                  <td className="gc-small">{SAGAX[u.project] ? <a href={SAGAX[u.project]} target="_blank" rel="noreferrer">{u.folder} ↗</a> : u.folder}</td>
                   <td className="r">{u.files}</td>
-                  <td className="gc-small">{u.examples}</td>
+                  <td className="gc-small">{u.category && <span className="gc-cat">{u.category}</span>}{u.examples && SAGAX[u.project]
+                    ? u.examples.split(/;\s*|,\s+(?=[\w\d])/).filter(Boolean).map((n, i, a) => (
+                      <span key={i}><FileLink name={n.trim()} href={SAGAX[u.project]} />{i < a.length - 1 ? '; ' : ''}</span>
+                    ))
+                    : u.examples}</td>
                   <td className="gc-small">{u.summary}{u.audience && <><br /><span className="badge">{u.audience}</span></>}</td>
+                  <td className="gc-rev">
+                    <span className={`gc-st ${(u.status ?? 'laukia') === 'laukia' ? (late(u) ? 'late' : 'wait') : 'done'}`}>
+                      {late(u) ? 'Vėluoja' : ST[u.status ?? 'laukia']}
+                    </span>
+                    {u.reviewer && <span className="gc-small">{u.reviewer}, {u.reviewed_at ? when(u.reviewed_at) : ''}</span>}
+                    {u.review_note && <span className="gc-small"><b>Toliau:</b> {u.review_note}</span>}
+                    <details>
+                      <summary className="gc-small">Keisti</summary>
+                      <form action={reviewUpload} className="gc-revf">
+                        <input type="hidden" name="id" value={u.id} />
+                        <input type="hidden" name="back" value={qs({})} />
+                        <select name="assignee" defaultValue={u.assignee ?? ''}>
+                          <option value="">— nepriskirta</option>
+                          {PEOPLE.map((n) => <option key={n} value={n}>{n}</option>)}
+                        </select>
+                        <input type="date" name="due" defaultValue={u.due ?? ''} title="Peržiūrėti iki" />
+                        <select name="status" defaultValue={u.status ?? 'laukia'}>
+                          <option value="laukia">Laukia peržiūros</option>
+                          <option value="perziureta">✓ Peržiūrėta – pastabų nėra</option>
+                          <option value="veiksmas">✓ Peržiūrėta – reikia veiksmo</option>
+                          <option value="info">✓ Tik informacijai</option>
+                        </select>
+                        <textarea name="review_note" rows={2} defaultValue={u.review_note ?? ''} placeholder="Išvada / ką darome toliau, kas, iki kada" />
+                        <button type="submit">Išsaugoti</button>
+                      </form>
+                    </details>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -176,6 +253,7 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
           )}
         </details>
       )}
+      </>)}
     </>
   );
 }
