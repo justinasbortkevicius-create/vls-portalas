@@ -45,10 +45,14 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
       <div>
         <h1>G-CAP Inland</h1>
         <p className="muted">
-          SAGAX (FEPS) būklė pagal objektus ir LPH. Tikrinama darbo dienomis 3 kartus per dieną.
-          {lastCheck && <> Paskutinis tikrinimas: {when(lastCheck.checked_at)}{!lastCheck.ok && <b className="over"> – nepavyko</b>}.</>}
-          {s?.nextCheck && <> Kitas: {s.nextCheck}.</>}
+          SAGAX (FEPS) būklė pagal objektus ir LPH.
         </p>
+      </div>
+      <div className={`card gc-check ${lastCheck && !lastCheck.ok ? 'bad' : ''}`}>
+        <div><span className="muted">Paskutinis SAGAX tikrinimas</span><b>{lastCheck ? when(lastCheck.checked_at) : '—'}</b></div>
+        <div><span className="muted">Rezultatas</span><b>{!lastCheck ? '—' : lastCheck.ok ? `${lastCheck.new_items} nauj. įkėlimų` : 'Nepavyko'}</b></div>
+        <div><span className="muted">Tikrinama</span><b>Kas valandą, d. d. 7:40–17:40</b></div>
+        {lastCheck?.summary && <p className="gc-small">{lastCheck.summary}</p>}
       </div>
       {se && <div className="notice">G-CAP lentelės dar nesukurtos duomenų bazėje (reikia paleisti supabase/migrations/0009_gcap.sql). {se.message}</div>}
       {sp.ikelta && <div className="notice">Duomenys įkelti.</div>}
