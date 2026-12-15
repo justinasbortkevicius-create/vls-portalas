@@ -1,6 +1,5 @@
-import { requirePage } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
-import { uploadPlan } from './actions';
+import { uploadPlan } from './planActions';
 
 type Impact = { area: string; plan: string; sagax: string; impact: string; level: 'high' | 'med' | 'low' | 'ok'; who?: string; src?: string; isNew?: boolean };
 type Plan = { id: string; title: string; source: string | null; revision: string | null; html: string; updated_at: string };
@@ -8,9 +7,7 @@ type Plan = { id: string; title: string; source: string | null; revision: string
 const dt = new Intl.DateTimeFormat('lt-LT', { timeZone: 'Europe/Vilnius', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 const LEVEL: Record<Impact['level'], string> = { high: 'Didelė rizika', med: 'Vidutinė', low: 'Maža', ok: 'Atitinka planą' };
 
-export default async function GcapPlanas({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const me = await requirePage('/gcap');
-  const sp = await searchParams;
+export async function PlanView({ isOwner, sp }: { isOwner: boolean; sp: Record<string, string | undefined> }) {
   const sb = await createClient();
   const [{ data: st }, { data: pl, error: pe }] = await Promise.all([
     sb.from('gcap_state').select('data,updated_at').eq('id', 1).maybeSingle(),
@@ -22,11 +19,7 @@ export default async function GcapPlanas({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <div>
-        <p className="muted gc-small"><a href="/gcap">← G-CAP Inland</a></p>
-        <h1>Darbų planas ir grafikas</h1>
-        <p className="muted">Altengrabow ir Nienburg projektavimo planas (mūsų apimtis) ir kaip nauja SAGAX informacija jį veikia.</p>
-      </div>
+      <p className="muted">Altengrabow ir Nienburg projektavimo planas (mūsų apimtis) ir kaip nauja SAGAX informacija jį veikia.</p>
       {sp.ikelta && <div className="notice">Planas įkeltas.</div>}
       {sp.klaida && <div className="notice">Klaida: {sp.klaida}</div>}
 
@@ -60,7 +53,7 @@ export default async function GcapPlanas({ searchParams }: { searchParams: Promi
         </>
       )}
 
-      {me.role === 'owner' && (
+      {isOwner && (
         <details className="card gc-admin">
           <summary>Įkelti / pakeisti planą (savininkui)</summary>
           <form action={uploadPlan}>

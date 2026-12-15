@@ -2,6 +2,7 @@ import { requirePage } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { ingest } from './actions';
 import { FileLink } from './FileLink';
+import { PlanView } from './PlanView';
 
 type Mark = 'y' | 'p' | 'n' | 'x';
 type Project = {
@@ -55,9 +56,14 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
       <div>
         <h1>G-CAP Inland</h1>
         <p className="muted">
-          SAGAX (FEPS) būklė pagal objektus ir LPH. <a href="/gcap/planas">Darbų planas ir SAGAX poveikis jam →</a>
+          SAGAX (FEPS) būklė pagal objektus ir LPH.
         </p>
       </div>
+      <div className="row gc-filter gc-tabs">
+        <a className={sp.view !== 'planas' ? 'on' : ''} href="/gcap">SAGAX būklė</a>
+        <a className={sp.view === 'planas' ? 'on' : ''} href="/gcap?view=planas">Darbų planas ir grafikas</a>
+      </div>
+      {sp.view === 'planas' ? <PlanView isOwner={me.role === 'owner'} sp={sp} /> : (<>
       <div className={`card gc-check ${lastCheck && !lastCheck.ok ? 'bad' : ''}`}>
         <div><span className="muted">Paskutinis SAGAX tikrinimas</span><b>{lastCheck ? when(lastCheck.checked_at) : '—'}</b></div>
         <div><span className="muted">Rezultatas</span><b>{!lastCheck ? '—' : lastCheck.ok ? `${lastCheck.new_items} nauj. įkėlimų` : 'Nepavyko'}</b></div>
@@ -200,6 +206,7 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
           )}
         </details>
       )}
+      </>)}
     </>
   );
 }
