@@ -129,6 +129,10 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
                         <form action={setActive}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="active" value={String(!p.active)} />
                           <button className="ghost">{p.active ? 'Išjungti prieigą' : 'Įjungti prieigą'}</button></form>
                       )}
+                      {p.id !== me.id && p.active && (owner || p.role === 'employee') && (
+                        <form action={invite}><input type="hidden" name="email" value={p.email} /><input type="hidden" name="full_name" value={p.full_name ?? r.name} /><input type="hidden" name="role" value={p.role} />
+                          <button className="ghost">Prisijungimo nuoroda</button></form>
+                      )}
                     </div>
                   </>
                 )}
