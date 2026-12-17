@@ -6,6 +6,7 @@ import { PlanView } from './PlanView';
 import { reviewUpload } from './reviewActions';
 import { PEOPLE } from './people';
 import { GcapChat } from './GcapChat';
+import { ClaimsView } from './ClaimsView';
 
 type Mark = 'y' | 'p' | 'n' | 'x';
 type Project = {
@@ -64,7 +65,7 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <GcapChat />
+      {process.env.ANTHROPIC_API_KEY && <GcapChat />}
       <div>
         <h1>G-CAP Inland</h1>
         <p className="muted">
@@ -72,10 +73,11 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
         </p>
       </div>
       <div className="row gc-filter gc-tabs">
-        <a className={sp.view !== 'planas' ? 'on' : ''} href="/gcap">SAGAX būklė</a>
+        <a className={!sp.view ? 'on' : ''} href="/gcap">SAGAX būklė</a>
         <a className={sp.view === 'planas' ? 'on' : ''} href="/gcap?view=planas">Darbų planas ir grafikas</a>
+        <a className={sp.view === 'nachtrag' ? 'on' : ''} href="/gcap?view=nachtrag">Pakeitimai ir Nachtrag</a>
       </div>
-      {sp.view === 'planas' ? <PlanView isOwner={me.role === 'owner'} sp={sp} /> : (<>
+      {sp.view === 'nachtrag' ? <ClaimsView isOwner={me.role === 'owner'} sp={sp} /> : sp.view === 'planas' ? <PlanView isOwner={me.role === 'owner'} sp={sp} /> : (<>
       <div className={`card gc-check ${lastCheck && !lastCheck.ok ? 'bad' : ''}`}>
         <div><span className="muted">Paskutinis SAGAX tikrinimas</span><b>{lastCheck ? when(lastCheck.checked_at) : '—'}</b></div>
         <div><span className="muted">Rezultatas</span><b>{!lastCheck ? '—' : lastCheck.ok ? `${lastCheck.new_items} nauj. įkėlimų` : 'Nepavyko'}</b></div>
