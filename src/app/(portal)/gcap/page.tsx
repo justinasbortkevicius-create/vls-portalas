@@ -5,6 +5,7 @@ import { FileLink } from './FileLink';
 import { PlanView } from './PlanView';
 import { reviewUpload } from './reviewActions';
 import { PEOPLE } from './people';
+import { GcapChat } from './GcapChat';
 
 type Mark = 'y' | 'p' | 'n' | 'x';
 type Project = {
@@ -63,6 +64,7 @@ export default async function Gcap({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
+      <GcapChat />
       <div>
         <h1>G-CAP Inland</h1>
         <p className="muted">

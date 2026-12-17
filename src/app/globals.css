@@ -216,3 +216,13 @@ details.inl summary{cursor:pointer;color:var(--accent);font-size:13px}
 .gc-fold{max-width:200px;color:var(--muted)}.gc-fold a{color:var(--muted)}
 table.stack td.gc-sm:has(.gc-cat){min-width:280px}
 .gc-rev{min-width:200px}
+.gc-chat-fab{position:fixed;right:20px;bottom:20px;z-index:50;border-radius:999px;padding:10px 18px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.gc-chat{position:fixed;right:20px;bottom:20px;z-index:50;width:min(440px,calc(100vw - 32px));height:min(620px,calc(100vh - 40px));display:flex;flex-direction:column;gap:8px;padding:12px;box-shadow:0 8px 32px rgba(0,0,0,.35)}
+.gc-chat-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gc-chat-head .gc-small{flex:1}.gc-chat-head button{padding:2px 10px}
+.gc-chat-body{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.gc-chat-ex{display:flex;flex-direction:column;gap:6px}.gc-chat-ex button{text-align:left;font-size:13px}
+.gc-msg{white-space:pre-wrap;font-size:13.5px;line-height:1.45;padding:8px 10px;border-radius:8px;border:1px solid var(--line)}
+.gc-msg.user{align-self:flex-end;background:var(--accent);color:#fff;border-color:var(--accent);max-width:85%}
+.gc-msg.assistant{background:var(--bg)}.gc-msg.err{border-color:var(--bad);color:var(--bad)}
+.gc-chat-form{display:flex;gap:6px;align-items:flex-end}.gc-chat-form textarea{flex:1;font:inherit;font-size:13.5px;resize:none;box-sizing:border-box}
+.gc-chat-new{align-self:flex-start;font-size:12px;padding:2px 10px}
