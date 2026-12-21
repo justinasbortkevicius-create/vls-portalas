@@ -3,8 +3,6 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getMe, logAction } from '@/lib/session';
 import { sendMail } from '@/lib/notify';
-import { readContract, type ContractData } from '@/lib/contractAI';
-import { SERVICES } from '@/lib/services';
 
 const s = (f: FormData, k: string) => (String(f.get(k) ?? '').trim() || null);
 const n = (f: FormData, k: string) => { const v = s(f, k); return v == null ? null : Number(v.replace(',', '.')); };
@@ -102,16 +100,12 @@ export async function saveService(f: FormData) {
   let file_path: string | null = null;
   const file = f.get('file');
   const hasFile = file instanceof File && file.size > 0;
-  // Įkėlus sutartį – nuskaitomi duomenys; jais užpildomi tik tušti laukai.
-  const d: ContractData = hasFile ? await readContract(file, SERVICES) : { note: '' };
   if (hasFile) {
     file_path = `sutartys/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, '_')}`;
     if ((await supabase.storage.from('files').upload(file_path, file)).error) file_path = null;
   }
-  const fill = (k: keyof ContractData) => s(f, k) ?? (d[k] as string | undefined) ?? null;
-  const name = s(f, 'name') ?? d.supplier ?? (hasFile ? `Neatpažinta (${file.name})` : null);
+  const name = s(f, 'name');
   if (!name) return;
-  for (const k of ['category', 'service', 'contact_person', 'phone', 'email', 'valid_to'] as const) if (f.has(k) && !s(f, k) && d[k]) f.set(k, String(d[k]));
   // Laukai atnaujinami tik jei jie yra formoje (paprasta forma neturi kainos ir pradžios datos).
   const has = (k: string) => f.has(k);
   const c = {
@@ -123,8 +117,8 @@ export async function saveService(f: FormData) {
   if (contract_id) await supabase.from('facility_contracts').update(c).eq('id', contract_id);
   else if (hasContract) contract_id = (await supabase.from('facility_contracts').insert({ ...c, category: 'Kita' }).select('id').single()).data?.id ?? null;
   const row = {
-    name, service: fill('service'), contact_person: fill('contact_person'), phone: fill('phone'), email: fill('email'), contract_id,
-    ...(has('category') ? { category: s(f, 'category') } : {}), ...(has('notes') ? { notes: s(f, 'notes') } : {}), active: f.get('active') !== 'off',
+    name, service: s(f, 'service'), contact_person: s(f, 'contact_person'), phone: s(f, 'phone'), email: s(f, 'email'), contract_id,
+    ...(has('category') ? { category: s(f, 'category') } : {}), ...(has('notes') ? { notes: s(f, 'notes') } : {}), ...(has('price_note') ? { price_note: s(f, 'price_note') } : {}), active: f.get('active') !== 'off',
   };
   if (id) await supabase.from('suppliers').update(row).eq('id', id);
   else await supabase.from('suppliers').insert(row);

@@ -917,3 +917,9 @@ create policy "files inv read" on storage.objects for select
 -- Sąskaitos: žymė „išankstinė“. Apmokėjimas (paid_at) gali būti pažymėtas ir prieš patvirtinimą (pvz. kortele).
 -- Supabase → SQL Editor → Run. Galima paleisti pakartotinai.
 alter table invoices add column if not exists is_prepayment boolean not null default false;
+
+-- ===== 0015_sutartys.sql =====
+-- Sutartys: atskira skiltis, kiekviena sutartis gali būti susieta su tiekėju (facility_contracts.supplier_id).
+-- Galima paleisti pakartotinai.
+alter table facility_contracts add column if not exists supplier_id uuid references suppliers on delete set null;
+update facility_contracts c set supplier_id = s.id from suppliers s where s.contract_id = c.id and c.supplier_id is null;

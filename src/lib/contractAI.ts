@@ -1,45 +1,46 @@
 import 'server-only';
 import { ai, run, TEXT, VISION } from './receiptAI';
 
-export type ContractData = { supplier?: string; category?: string; service?: string; contact_person?: string; phone?: string; email?: string; valid_to?: string; note: string };
+export type ContractData = { counterparty?: string; subject?: string; valid_from?: string; valid_to?: string; category?: string; service?: string; contact_person?: string; phone?: string; email?: string; note: string };
 
-const prompt = (cats: string[]) => `Tai paslaugų sutartis (Lietuva). Užsakovas yra SOLO Design arba VMG Lignum Systems – tai NE tiekėjas. Grąžink TIK JSON be paaiškinimų:
-{"supplier":"paslaugų teikėjo įmonės pavadinimas","category":"vienas iš: ${cats.join(', ')}","service":"ką teikia, vienu trumpu sakiniu","contact_person":"tiekėjo kontaktinis asmuo","phone":"tiekėjo telefonas","email":"tiekėjo el. paštas","valid_to":"YYYY-MM-DD sutarties pabaiga"}
-Jei sutartis neterminuota arba duomens nėra – null.`;
+const prompt = (cats: string[]) => `Tai sutartis arba jos priedas / papildomas susitarimas (Lietuva). Mūsų įmonė – SOLO Design arba VMG Lignum Systems (LISY); kita šalis – ne mes. Grąžink TIK JSON be paaiškinimų:
+{"counterparty":"kitos šalies įmonės pavadinimas","subject":"kas tai per sutartis, vienu trumpu sakiniu (jei papildomas susitarimas – prie kokios sutarties ir ką keičia)","valid_from":"YYYY-MM-DD","valid_to":"YYYY-MM-DD","category":"paslaugos rūšis, vienas iš: ${cats.join(', ')}","service":"ką tiekėjas teikia, vienu sakiniu","contact_person":"tiekėjo kontaktinis asmuo","phone":"tiekėjo telefonas","email":"tiekėjo el. paštas"}
+Jei neterminuota arba duomens nėra – null.`;
 
 const str = (v: unknown, max: number) => (v && String(v) !== 'null' ? String(v).trim().slice(0, max) : undefined);
+const date = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : undefined);
 
 function parse(text: string, note: string, cats: string[]): ContractData {
   const m = text.match(/\{[\s\S]*\}/);
-  if (!m) return { note: 'Nepavyko nuskaityti' };
+  if (!m) return { note: 'Nepavyko nuskaityti – užpildyk ranka' };
   try {
     const j = JSON.parse(m[0]);
     const cat = str(j.category, 60);
     return {
-      supplier: str(j.supplier, 120), category: cat && cats.includes(cat) ? cat : undefined, service: str(j.service, 160),
-      contact_person: str(j.contact_person, 80), phone: str(j.phone, 40), email: /@/.test(String(j.email)) ? str(j.email, 120) : undefined,
-      valid_to: /^\d{4}-\d{2}-\d{2}$/.test(String(j.valid_to)) ? String(j.valid_to) : undefined, note,
+      counterparty: str(j.counterparty, 120), subject: str(j.subject, 200), valid_from: date(j.valid_from), valid_to: date(j.valid_to),
+      category: cat && cats.includes(cat) ? cat : undefined, service: str(j.service, 160), contact_person: str(j.contact_person, 80),
+      phone: str(j.phone, 40), email: /@/.test(String(j.email)) ? str(j.email, 120) : undefined, note,
     };
-  } catch { return { note: 'Nepavyko nuskaityti' }; }
+  } catch { return { note: 'Nepavyko nuskaityti – užpildyk ranka' }; }
 }
 
-/** Nuskaito sutartį (PDF arba nuotrauką): tiekėjas, paslauga, kontaktai, galiojimas. Jei AI nepasiekiamas – tuščia. */
+/** Nuskaito sutartį (PDF arba nuotrauką): kita šalis, dalykas, galiojimas. Jei AI nepasiekiamas – tuščia su pastaba. */
 export async function readContract(file: File, cats: string[]): Promise<ContractData> {
   const a = await ai();
   if (!a) return { note: 'Automatinis nuskaitymas neprieinamas' };
-  const P = prompt(cats);
+  const PROMPT = prompt(cats);
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (file.type.startsWith('image/')) {
       const dataUrl = `data:${file.type};base64,${Buffer.from(bytes).toString('base64')}`;
-      const r = await run(a, VISION, { messages: [{ role: 'user', content: P }], image: dataUrl, max_tokens: 300 });
+      const r = await run(a, VISION, { messages: [{ role: 'user', content: PROMPT }], image: dataUrl, max_tokens: 300 });
       return parse(r.response ?? '', 'nuskaityta iš nuotraukos', cats);
     }
     if (a.toMarkdown) {
-      const [md] = await a.toMarkdown([{ name: file.name, blob: new Blob([bytes as BlobPart], { type: file.type || 'application/pdf' }) }]);
+      const [md] = await a.toMarkdown([{ name: file.name, blob: new Blob([bytes as BlobPart], { type: 'application/pdf' }) }]);
       const text = (md?.data ?? '').slice(0, 12000);
-      if (!text.trim()) return { note: 'PDF be teksto (skenuotas)' };
-      const r = await run(a, TEXT, { messages: [{ role: 'system', content: P }, { role: 'user', content: text }], max_tokens: 300 });
+      if (!text.trim()) return { note: 'PDF be teksto (skenuotas) – užpildyk ranka' };
+      const r = await run(a, TEXT, { messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: text }], max_tokens: 300 });
       return parse(r.response ?? '', 'nuskaityta iš PDF', cats);
     }
   } catch (e) { return { note: `Nepavyko nuskaityti: ${String(e).slice(0, 80)}` }; }
