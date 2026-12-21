@@ -24,6 +24,28 @@ function parse(text: string, note: string, cats: string[]): ContractData {
   } catch { return { note: 'Nepavyko nuskaityti – užpildyk ranka' }; }
 }
 
+/** Skenuotam PDF (be teksto) – Claude skaito PDF kaip dokumentą, su vaizdais. Reikia ANTHROPIC_API_KEY. */
+async function readWithClaude(bytes: Uint8Array, mediaType: string, PROMPT: string, cats: string[]): Promise<ContractData | null> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return null;
+  const isPdf = mediaType === 'application/pdf';
+  const data = Buffer.from(bytes).toString('base64');
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({
+      model: process.env.CONTRACT_AI_MODEL || 'claude-haiku-5-5', max_tokens: 500,
+      messages: [{ role: 'user', content: [
+        isPdf ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } } : { type: 'image', source: { type: 'base64', media_type: mediaType, data } },
+        { type: 'text', text: PROMPT },
+      ] }],
+    }),
+  });
+  if (!res.ok) return { note: `Claude klaida ${res.status}` };
+  const j = (await res.json()) as { content?: { type: string; text?: string }[] };
+  return parse((j.content ?? []).map((c) => c.text ?? '').join(''), 'nuskaityta (Claude)', cats);
+}
+
 /** Nuskaito sutartį (PDF arba nuotrauką): kita šalis, dalykas, galiojimas. Jei AI nepasiekiamas – tuščia su pastaba. */
 export async function readContract(file: File, cats: string[]): Promise<ContractData> {
   const a = await ai();
@@ -39,7 +61,12 @@ export async function readContract(file: File, cats: string[]): Promise<Contract
     if (a.toMarkdown) {
       const [md] = await a.toMarkdown([{ name: file.name, blob: new Blob([bytes as BlobPart], { type: 'application/pdf' }) }]);
       const text = (md?.data ?? '').slice(0, 12000);
-      if (!text.trim()) return { note: 'PDF be teksto (skenuotas) – užpildyk ranka' };
+      // Skenuotas PDF (beveik be teksto) – skaito Claude, jei įjungtas.
+      if (text.trim().length < 800) {
+        const c = await readWithClaude(bytes, 'application/pdf', PROMPT, cats);
+        if (c) return c;
+        if (!text.trim()) return { note: 'PDF skenuotas – užpildyk ranka (arba įjunk ANTHROPIC_API_KEY)' };
+      }
       const r = await run(a, TEXT, { messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: text }], max_tokens: 400 });
       const out = parse(r.response ?? '', 'nuskaityta iš PDF', cats);
       // Diagnostikai: jei nieko nerasta – kiek teksto ir ką grąžino modelis.

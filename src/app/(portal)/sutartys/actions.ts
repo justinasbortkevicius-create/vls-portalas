@@ -22,34 +22,38 @@ async function guard() {
  */
 export async function uploadContract(f: FormData) {
   await guard();
-  const file = f.get('file');
-  if (!(file instanceof File) || !file.size) return;
+  const files = f.getAll('file').filter((x): x is File => x instanceof File && x.size > 0).slice(0, 10);
+  if (!files.length) return;
   const supabase = await createClient();
-  const d = await readContract(file, SERVICES);
-  const file_path = `sutartys/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, '_')}`;
-  const up = await supabase.storage.from('files').upload(file_path, file);
-
-  const { data: sups } = await supabase.from('suppliers').select('id,name,category,service,contact_person,phone,email,contract_id');
-  let sup = (sups ?? []).find((x) => x.id === s(f, 'supplier_id'));
-  if (!sup && d.counterparty) { const b = norm(d.counterparty); sup = (sups ?? []).find((x) => { const a = norm(x.name); return a && (a.includes(b) || b.includes(a)); }); }
-  if (!sup && d.counterparty) {
-    const { data } = await supabase.from('suppliers').insert({ name: d.counterparty, category: d.category ?? null, service: d.service ?? null, contact_person: d.contact_person ?? null, phone: d.phone ?? null, email: d.email ?? null })
-      .select('id,name,category,service,contact_person,phone,email,contract_id').single();
-    sup = data ?? undefined;
+  let supplierId = s(f, 'supplier_id');
+  for (const file of files) {
+    const d = await readContract(file, SERVICES);
+    const file_path = `sutartys/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, '_')}`;
+    const up = await supabase.storage.from('files').upload(file_path, file);
+    const { data: sups } = await supabase.from('suppliers').select('id,name,category,service,contact_person,phone,email,contract_id');
+    let sup = (sups ?? []).find((x) => x.id === supplierId);
+    if (!sup && d.counterparty) { const b = norm(d.counterparty); sup = (sups ?? []).find((x) => { const a = norm(x.name); return a && (a.includes(b) || b.includes(a)); }); }
+    if (!sup && d.counterparty) {
+      const { data } = await supabase.from('suppliers').insert({ name: d.counterparty, category: d.category ?? null, service: d.service ?? null, contact_person: d.contact_person ?? null, phone: d.phone ?? null, email: d.email ?? null })
+        .select('id,name,category,service,contact_person,phone,email,contract_id').single();
+      sup = data ?? undefined;
+    }
+    // Visi tos pačios įkėlimo partijos failai – tam pačiam tiekėjui (sutartis + priedai).
+    if (sup) supplierId = sup.id;
+    const found = [d.contact_person, d.phone, d.email].some(Boolean);
+    const { data: con } = await supabase.from('facility_contracts').insert({
+      title: d.subject ?? file.name, counterparty: sup?.name ?? d.counterparty ?? null, category: 'Kita',
+      valid_from: d.valid_from ?? null, valid_to: d.valid_to ?? null, file_path: up.error ? null : file_path,
+      supplier_id: sup?.id ?? null, notes: d.counterparty || d.subject ? (found ? null : 'Kontaktų sutartyje nėra') : `Patikrinti: ${d.note}`,
+    }).select('id').single();
+    if (sup) {
+      const patch: Record<string, string> = {};
+      for (const k of ['category', 'service', 'contact_person', 'phone', 'email'] as const) if (!sup[k] && d[k]) patch[k] = d[k]!;
+      if (!sup.contract_id && con) patch.contract_id = con.id;
+      if (Object.keys(patch).length) await supabase.from('suppliers').update(patch).eq('id', sup.id);
+    }
+    await logAction('create', 'facility_contracts', con?.id, { ai: d.note, supplier: sup?.name });
   }
-  const { data: con } = await supabase.from('facility_contracts').insert({
-    title: d.subject ?? file.name, counterparty: sup?.name ?? d.counterparty ?? null, category: 'Kita',
-    valid_from: d.valid_from ?? null, valid_to: d.valid_to ?? null, file_path: up.error ? null : file_path,
-    supplier_id: sup?.id ?? null, notes: d.counterparty && d.subject ? null : `Patikrinti: ${d.note}`,
-  }).select('id').single();
-
-  if (sup) {
-    const patch: Record<string, string> = {};
-    for (const k of ['category', 'service', 'contact_person', 'phone', 'email'] as const) if (!sup[k] && d[k]) patch[k] = d[k]!;
-    if (!sup.contract_id && con) patch.contract_id = con.id;
-    if (Object.keys(patch).length) await supabase.from('suppliers').update(patch).eq('id', sup.id);
-  }
-  await logAction('create', 'facility_contracts', con?.id, { ai: d.note, supplier: sup?.name });
   revalidatePath('/sutartys');
   revalidatePath('/ukis');
   redirect('/sutartys');

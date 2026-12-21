@@ -17,7 +17,9 @@ export default async function Biuras() {
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
   const soon = new Date(now.getTime() + 60 * 86400000).toISOString().slice(0, 10);
-  const conOf = (id: string) => (cons ?? []).find((c) => c.supplier_id === id);
+  const docsOf = (id: string) => (cons ?? []).filter((c) => c.supplier_id === id);
+  // Pagrindinis dokumentas – su vėliausiu galiojimu (arba naujausias); galiojimas – vėliausias iš visų dokumentų.
+  const conOf = (id: string) => { const d = docsOf(id); if (!d.length) return undefined; const vt = d.map((c) => c.valid_to).filter(Boolean).sort().pop() ?? null; return { ...d[0], valid_to: vt, notes: d.every((c) => c.notes === 'Kontaktų sutartyje nėra') ? 'Kontaktų sutartyje nėra' : null }; };
   const list = (sups ?? []) as Sup[];
 
   return (
@@ -42,7 +44,7 @@ export default async function Biuras() {
                   <td>{(() => { const c = conOf(x.id); if (!c) return <span className="muted">—</span>;
                     return c.valid_to ? <span className={c.valid_to <= soon ? 'over' : ''}>{c.valid_to < today ? `baigėsi ${c.valid_to}` : c.valid_to}</span> : <span className="muted">neterminuota</span>; })()}</td>
                   <td>{(() => { const c = conOf(x.id); return c?.file_path
-                    ? <form action={openContract}><input type="hidden" name="path" value={c.file_path} /><button className="ghost" style={{ padding: '2px 8px', fontSize: 13 }}>Atidaryti</button></form>
+                    ? <form action={openContract}><input type="hidden" name="path" value={c.file_path} /><button className="ghost" style={{ padding: '2px 8px', fontSize: 13 }}>Atidaryti</button>{docsOf(x.id).length > 1 && <> <a href="/sutartys">+{docsOf(x.id).length - 1} priedai</a></>}</form>
                     : admin ? <a href={`/sutartys?tiekejas=${x.id}`}>+ įkelti</a> : <span className="muted">—</span>; })()}
                     {admin && conOf(x.id)?.file_path && <form action={rescanContract}><input type="hidden" name="id" value={conOf(x.id)!.id} /><input type="hidden" name="back" value="/ukis" /><button className="ghost" style={{ padding: '2px 8px', fontSize: 12 }}>Nuskaityti</button></form>}</td>
                 </tr>
