@@ -4,8 +4,7 @@ const SUB = [
   { href: '/administravimas', title: 'Mano darbai' },
   { href: '/administravimas/prasymai', title: 'Prašymai' },
   { href: '/administravimas/inventorius', title: 'Inventorius' },
-  { href: '/administravimas/tiekejai', title: 'Paslaugos ir sutartys' },
-  { href: '/ukis', title: 'Užsakymai' },
+  { href: '/ukis', title: 'Biuras: tiekėjai ir užsakymai' },
   { href: '/finansai', title: 'Sąskaitos' },
   { href: '/administravimas/pastas', title: 'Paštas ir siuntos' },
 ];

@@ -104,15 +104,25 @@ export async function saveService(f: FormData) {
     file_path = `sutartys/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, '_')}`;
     if ((await supabase.storage.from('files').upload(file_path, file)).error) file_path = null;
   }
-  const c = { title: `${name} – ${s(f, 'service') ?? 'sutartis'}`, counterparty: name, valid_from: s(f, 'valid_from'), valid_to: s(f, 'valid_to'), monthly_eur: n(f, 'monthly_eur'), ...(file_path ? { file_path } : {}) };
-  const hasContract = c.valid_from || c.valid_to || c.monthly_eur != null || file_path;
+  // Laukai atnaujinami tik jei jie yra formoje (paprasta forma neturi kainos ir pradžios datos).
+  const has = (k: string) => f.has(k);
+  const c = {
+    title: `${name} – ${s(f, 'category') ?? s(f, 'service') ?? 'sutartis'}`, counterparty: name,
+    ...(has('valid_from') ? { valid_from: s(f, 'valid_from') } : {}), ...(has('valid_to') ? { valid_to: s(f, 'valid_to') } : {}),
+    ...(has('monthly_eur') ? { monthly_eur: n(f, 'monthly_eur') } : {}), ...(file_path ? { file_path } : {}),
+  };
+  const hasContract = s(f, 'valid_from') || s(f, 'valid_to') || s(f, 'monthly_eur') || file_path;
   if (contract_id) await supabase.from('facility_contracts').update(c).eq('id', contract_id);
   else if (hasContract) contract_id = (await supabase.from('facility_contracts').insert({ ...c, category: 'Kita' }).select('id').single()).data?.id ?? null;
-  const row = { name, service: s(f, 'service'), contact_person: s(f, 'contact_person'), phone: s(f, 'phone'), email: s(f, 'email'), notes: s(f, 'notes'), contract_id, active: f.get('active') !== 'off' };
+  const row = {
+    name, service: s(f, 'service'), contact_person: s(f, 'contact_person'), phone: s(f, 'phone'), email: s(f, 'email'), contract_id,
+    ...(has('category') ? { category: s(f, 'category') } : {}), ...(has('notes') ? { notes: s(f, 'notes') } : {}), active: f.get('active') !== 'off',
+  };
   if (id) await supabase.from('suppliers').update(row).eq('id', id);
   else await supabase.from('suppliers').insert(row);
   await logAction(id ? 'update' : 'create', 'suppliers', id ?? undefined);
   revalidatePath(R + '/tiekejai');
+  revalidatePath('/ukis');
 }
 
 export async function openContractFile(f: FormData) {
