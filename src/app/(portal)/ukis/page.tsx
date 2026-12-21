@@ -28,7 +28,7 @@ export default async function Biuras() {
       {seesSuppliers && (
         <div className="card">
           <h2>Perkamos paslaugos</h2>
-          {admin && <details className="inl" style={{ marginBottom: 10 }}><summary>+ Pridėti</summary><SupplierForm /></details>}
+          {admin && <details className="inl" style={{ marginBottom: 10 }}><summary>+ Pridėti sutartį / tiekėją</summary><SupplierForm /></details>}
           <div className="tw"><table>
             <thead><tr><th>Paslauga</th><th>Tiekėjas – ką teikia</th><th>Kontaktinis žmogus</th><th>Sutartis</th></tr></thead>
             <tbody>{list.map((x) => {
