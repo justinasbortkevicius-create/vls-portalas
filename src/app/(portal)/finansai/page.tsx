@@ -42,6 +42,7 @@ export default async function Finansai({ searchParams }: { searchParams: Promise
   const canEdit = (r: Inv) => iApprove || me.role === 'owner' || me.role === 'facility_admin' || (r.uploaded_by === me.id && r.status === 'Pateikta');
   const first = (a: { full_name: string | null; email: string }) => (a.full_name ?? a.email).split(/[ @.]/)[0];
   const projects = [...new Set([...(budgets ?? []).map((b) => b.projektas as string), ...list.map((r) => r.project).filter(Boolean) as string[]])].sort();
+  const today = new Date().toISOString().slice(0, 10);
   const total = fe(list.reduce((a, r) => a + Number(r.amount_eur ?? 0), 0));
   const zip = '/finansai/atsisiusti?' + new URLSearchParams(Object.entries({ lp: sp.lp ?? '', kat: sp.kat ?? '', bus: sp.bus ?? '' }).filter(([, v]) => v)).toString();
 
@@ -71,7 +72,7 @@ export default async function Finansai({ searchParams }: { searchParams: Promise
 
       <div className="card">
         <div className="tw"><table>
-          <thead><tr><th>Data</th><th>Tiekėjas / paslauga</th><th>Kategorija</th><th className="r">Suma €</th><th>Patvirtinta</th><th>Apmokėta</th><th /></tr></thead>
+          <thead><tr><th>Data</th><th>Tiekėjas / paslauga</th><th>Kategorija</th><th className="r">Suma €</th><th>Apmokėti iki</th><th>Patvirtinimas</th><th>Apmokėjimas</th><th /></tr></thead>
           <tbody>{list.map((r) => {
             const got = approvedBy(r.id);
             return (
@@ -84,23 +85,23 @@ export default async function Finansai({ searchParams }: { searchParams: Promise
                 </td>
                 <td>{r.category ?? <span className="muted">—</span>}{r.project && <div className="muted">{r.project}</div>}</td>
                 <td className="r">{fe(r.amount_eur)}</td>
+                <td className={!r.paid_at && r.status !== 'Atmesta' && r.due_date && r.due_date < today ? 'over' : ''}>{r.due_date ?? '—'}</td>
                 <td>
-                  {r.status === 'Atmesta' ? 'Atmesta' : approvers.map((a) => <div key={a.id}>{got.has(a.id) ? '✓' : '○'} {first(a)}</div>)}
+                  {r.status === 'Atmesta' ? 'Atmesta' : approvers.map((a) => <div key={a.id}>{got.has(a.id) ? `✓ ${first(a)}` : `Laukia: ${first(a)}`}</div>)}
                   {r.status === 'Pateikta' && iApprove && (got.has(me.id)
                     ? <form action={unapproveInvoice}><input type="hidden" name="id" value={r.id} /><button className="ghost" style={sm}>Atšaukti</button></form>
                     : <form action={approveInvoice} className="row" style={{ gap: 4 }}><input type="hidden" name="id" value={r.id} />
                         <button style={sm}>Patvirtinti</button><button className="ghost" style={sm} formAction={rejectInvoice}>Atmesti</button></form>)}
                 </td>
                 <td>
-                  {r.status !== 'Atmesta' && (r.paid_at
-                    ? <><span className="badge live">✓ {r.paid_method?.toLowerCase()}</span><div className="muted">{r.paid_at.slice(0, 10)}</div></>
-                    : <span className="over">Ne</span>)}
-                  {canPay && r.status !== 'Atmesta' && (
-                    <form action={setPaid} className="row" style={{ gap: 4 }}><input type="hidden" name="id" value={r.id} />
-                      {!r.paid_at
-                        ? <><button className="ghost" style={sm} name="method" value="Pavedimu">Pavedimu</button><button className="ghost" style={sm} name="method" value="Kortele">Kortele</button></>
-                        : <button className="ghost" style={sm} name="method" value="Neapmokėta">Atšaukti</button>}
-                    </form>)}
+                  {r.status === 'Atmesta' ? '—' : r.paid_at
+                    ? <><span className="badge live">Apmokėta {r.paid_method?.toLowerCase()}</span><div className="muted">{r.paid_at.slice(0, 10)}</div></>
+                    : <span className="over">Neapmokėta</span>}
+                  {canPay && r.status !== 'Atmesta' && (r.paid_at
+                    ? <form action={setPaid}><input type="hidden" name="id" value={r.id} /><button className="ghost" style={sm} name="method" value="Neapmokėta">Atšaukti</button></form>
+                    : <details className="inl"><summary>Pažymėti apmokėtą</summary>
+                        <form action={setPaid} className="row" style={{ gap: 4, marginTop: 4 }}><input type="hidden" name="id" value={r.id} />
+                          <button style={sm} name="method" value="Pavedimu">Pavedimu</button><button style={sm} name="method" value="Kortele">Kortele</button></form></details>)}
                 </td>
                 <td>
                   {r.file_path && <form action={openFile}><input type="hidden" name="path" value={r.file_path} /><button className="ghost" style={sm} name="dl" value="1" title="Atsisiųsti">⬇</button></form>}
@@ -118,7 +119,7 @@ export default async function Finansai({ searchParams }: { searchParams: Promise
               </tr>
             );
           })}
-            {!list.length && <tr><td colSpan={7} className="muted">Sąskaitų nėra.</td></tr>}
+            {!list.length && <tr><td colSpan={8} className="muted">Sąskaitų nėra.</td></tr>}
           </tbody>
         </table></div>
       </div>
