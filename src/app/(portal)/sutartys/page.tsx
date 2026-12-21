@@ -1,6 +1,6 @@
 import { requirePage } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
-import { openContract, saveContract, uploadContract } from './actions';
+import { openContract, rescanContract, saveContract, uploadContract } from './actions';
 
 type Con = { id: string; title: string; counterparty: string | null; valid_from: string | null; valid_to: string | null; file_path: string | null; supplier_id: string | null; notes: string | null; created_at: string };
 const sm = { padding: '2px 8px', fontSize: 13 };
@@ -55,7 +55,8 @@ export default async function Sutartys({ searchParams }: { searchParams: Promise
                   </form></details>}</td>
               <td className={c.valid_to && c.valid_to <= soon ? 'over' : ''}>{c.valid_to ? (c.valid_to < today ? `baigėsi ${c.valid_to}` : c.valid_to) : <span className="muted">neterminuota</span>}</td>
               <td>{c.file_path && <form action={openContract} className="row" style={{ gap: 4 }}><input type="hidden" name="path" value={c.file_path} />
-                <button className="ghost" style={sm}>Atidaryti</button><button className="ghost" style={sm} name="dl" value="1">⬇</button></form>}</td>
+                <button className="ghost" style={sm}>Atidaryti</button><button className="ghost" style={sm} name="dl" value="1">⬇</button></form>}
+                {admin && c.file_path && <form action={rescanContract}><input type="hidden" name="id" value={c.id} /><button className="ghost" style={sm}>Nuskaityti dar kartą</button></form>}</td>
             </tr>))}
             {!list.length && <tr><td colSpan={4} className="muted">Sutarčių dar nėra.</td></tr>}
           </tbody>

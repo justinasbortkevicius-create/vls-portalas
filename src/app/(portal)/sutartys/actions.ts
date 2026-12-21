@@ -55,6 +55,36 @@ export async function uploadContract(f: FormData) {
   redirect('/sutartys');
 }
 
+/** Dar kartą nuskaityti jau įkeltą sutartį: užpildo tuščius sutarties ir tiekėjo laukus. */
+export async function rescanContract(f: FormData) {
+  await guard();
+  const supabase = await createClient();
+  const id = s(f, 'id')!;
+  const back = s(f, 'back') === '/ukis' ? '/ukis' : '/sutartys';
+  const { data: c } = await supabase.from('facility_contracts').select('*').eq('id', id).single();
+  if (!c?.file_path) redirect(back);
+  const { data: blob } = await supabase.storage.from('files').download(c.file_path);
+  if (!blob) redirect(back);
+  const name = c.file_path.split('/').pop() ?? 'sutartis.pdf';
+  const d = await readContract(new File([blob], name, { type: blob.type || (name.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg') }), SERVICES);
+  const found = [d.contact_person, d.phone, d.email].some(Boolean);
+  await supabase.from('facility_contracts').update({
+    title: c.title && !c.title.includes(' – ') ? c.title : d.subject ?? c.title,
+    valid_from: c.valid_from ?? d.valid_from ?? null, valid_to: c.valid_to ?? d.valid_to ?? null,
+    notes: d.counterparty || d.subject ? (found ? null : 'Kontaktų sutartyje nėra') : `Patikrinti: ${d.note}`,
+  }).eq('id', id);
+  if (c.supplier_id) {
+    const { data: sup } = await supabase.from('suppliers').select('category,service,contact_person,phone,email').eq('id', c.supplier_id).single();
+    const patch: Record<string, string> = {};
+    if (sup) for (const k of ['category', 'service', 'contact_person', 'phone', 'email'] as const) if (!sup[k] && d[k]) patch[k] = d[k]!;
+    if (Object.keys(patch).length) await supabase.from('suppliers').update(patch).eq('id', c.supplier_id);
+  }
+  await logAction('rescan', 'facility_contracts', id, { ai: d.note, found });
+  revalidatePath('/sutartys');
+  revalidatePath('/ukis');
+  redirect(back);
+}
+
 export async function saveContract(f: FormData) {
   await guard();
   const supabase = await createClient();
