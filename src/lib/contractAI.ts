@@ -40,8 +40,11 @@ export async function readContract(file: File, cats: string[]): Promise<Contract
       const [md] = await a.toMarkdown([{ name: file.name, blob: new Blob([bytes as BlobPart], { type: 'application/pdf' }) }]);
       const text = (md?.data ?? '').slice(0, 12000);
       if (!text.trim()) return { note: 'PDF be teksto (skenuotas) – užpildyk ranka' };
-      const r = await run(a, TEXT, { messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: text }], max_tokens: 300 });
-      return parse(r.response ?? '', 'nuskaityta iš PDF', cats);
+      const r = await run(a, TEXT, { messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: text }], max_tokens: 400 });
+      const out = parse(r.response ?? '', 'nuskaityta iš PDF', cats);
+      // Diagnostikai: jei nieko nerasta – kiek teksto ir ką grąžino modelis.
+      if (!out.counterparty && !out.subject) out.note = `PDF tekstas ${text.length} simb.; atsakymas: ${(r.response ?? '').replace(/\s+/g, ' ').slice(0, 160)}`;
+      return out;
     }
   } catch (e) { return { note: `Nepavyko nuskaityti: ${String(e).slice(0, 80)}` }; }
   return { note: 'Formatas nepalaikomas' };
