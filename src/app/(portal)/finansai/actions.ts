@@ -70,25 +70,6 @@ export async function fixInvoice(f: FormData) {
   revalidatePath('/finansai');
 }
 
-/** Mėnesio suvestinė buhalterijai: visos to mėnesio sąskaitos su būsenomis. */
-export async function sendSummary(f: FormData) {
-  const me = await getMe();
-  if (!me) return;
-  const supabase = await createClient();
-  const month = s(f, 'month') ?? new Date().toISOString().slice(0, 7);
-  const { data } = await supabase.from('invoices').select('supplier,number,amount_eur,due_date,purpose,status,category,project,paid_method')
-    .gte('created_at', `${month}-01`).lt('created_at', `${month}-31T23:59:59`).order('supplier');
-  const rows = data ?? [];
-  const sum = (st?: string) => rows.filter((r) => !st || r.status === st).reduce((a, r) => a + Number(r.amount_eur ?? 0), 0).toFixed(2);
-  const body = `${month} mėn. sąskaitų suvestinė (${rows.length} vnt., ${sum()} €):\n\n` +
-    rows.map((r) => `• ${r.supplier}, nr. ${r.number ?? '—'}, ${r.amount_eur ?? '—'} €, iki ${r.due_date ?? '—'} – ${r.status}${r.paid_method ? ` (${r.paid_method.toLowerCase()})` : ''}${r.category ? `, ${r.category}${r.project ? `: ${r.project}` : ''}` : ''}${r.purpose ? ` (${r.purpose})` : ''}`).join('\n') +
-    `\n\nPatvirtinta, neapmokėta: ${sum('Patvirtinta')} €\nApmokėta: ${sum('Apmokėta')} €\nLaukia patvirtinimo: ${sum('Pateikta')} €\n\nSiuntė: ${me.full_name ?? me.email}`;
-  const ok = await sendMail(process.env.ACCOUNTING_EMAIL, `Sąskaitų suvestinė ${month}`, body);
-  await logAction('send', 'invoice_summary', month, { ok, count: rows.length });
-  const { redirect } = await import('next/navigation');
-  redirect(`/finansai?suvestine=${ok ? 'issiusta' : 'nepavyko'}`);
-}
-
 const line = (inv: { supplier: string; number: string | null; amount_eur: number | null; due_date: string | null }) =>
   `${inv.supplier}, nr. ${inv.number ?? '—'}, ${inv.amount_eur ?? '—'} €, apmokėti iki ${inv.due_date ?? '—'}`;
 
@@ -167,21 +148,6 @@ export async function setPaid(f: FormData) {
     await logAction('paid', 'invoices', id, { method });
     if (inv) await tellUploader(supabase, inv, `Apmokėta (${method.toLowerCase()})`);
   }
-  revalidatePath('/finansai');
-}
-
-/** Savininkas: kas tvirtina sąskaitas ir ar reikia visų patvirtinimų. */
-export async function setApprovers(f: FormData) {
-  const me = await getMe();
-  if (me?.role !== 'owner') return;
-  const supabase = await createClient();
-  const ids = f.getAll('approver').map(String);
-  if (!ids.length) return; // bent vienas tvirtintojas turi likti
-  await supabase.from('profiles').update({ invoice_approver: false }).not('id', 'in', `(${ids.join(',')})`).eq('invoice_approver', true);
-  await supabase.from('profiles').update({ invoice_approver: true }).in('id', ids);
-  const rule = s(f, 'rule') === 'any' ? 'any' : 'all';
-  await supabase.from('finance_settings').update({ approval_rule: rule, updated_at: new Date().toISOString() }).eq('id', 1);
-  await logAction('update', 'invoice_approvers', undefined, { ids, rule });
   revalidatePath('/finansai');
 }
 

@@ -13,7 +13,8 @@ export async function GET(req: Request) {
 
   const sp = new URL(req.url).searchParams;
   const kat = sp.get('kat'), bus = sp.get('bus');
-  const range = periodRange({ lp: sp.get('lp'), sav: sp.get('sav'), men: sp.get('men'), met: sp.get('met') });
+  const lp = sp.get('lp');
+  const range = periodRange(lp);
   const supabase = await createClient();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- filtrų grandinė per gili TS tipams
   let q: any = supabase.from('invoices').select('supplier,number,created_at,file_path,category').not('file_path', 'is', null).order('created_at').limit(200);
@@ -36,7 +37,7 @@ export async function GET(req: Request) {
     while (files[n]) n = n.replace(/(\.\w+)$/, '_1$1');
     files[n] = [new Uint8Array(await data.arrayBuffer()), { level: 0 }]; // PDF jau suspausti – tik sudedame
   }
-  await logAction('download', 'invoice_zip', range?.label ?? 'visos', { count: Object.keys(files).length, kat, bus });
+  await logAction('download', 'invoice_zip', lp || 'visos', { count: Object.keys(files).length, kat, bus });
   if (!Object.keys(files).length) return new Response('Pagal pasirinktus filtrus failų nėra.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   const zip = zipSync(files);
   return new Response(zip as BodyInit, {
