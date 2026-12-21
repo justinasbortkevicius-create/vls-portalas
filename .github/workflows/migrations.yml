@@ -1,0 +1,21 @@
+name: DB migracijos
+# Po kiekvieno pakeitimo main šakoje paleidžia naujas supabase/migrations/*.sql į Supabase.
+# Reikia repo secret SUPABASE_DB_URL (Supabase → Connect → Session pooler eilutė su slaptažodžiu).
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/migrations/**', 'supabase/migrate.sh', '.github/workflows/migrations.yml']
+  workflow_dispatch:
+concurrency: { group: db-migrations, cancel-in-progress: false }
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Paleisti naujas migracijas
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then echo "::notice::Nėra SUPABASE_DB_URL secret – migracijos praleidžiamos (paleisti per Supabase SQL Editor)"; exit 0; fi
+          sudo apt-get -qq install -y postgresql-client >/dev/null 2>&1 || true
+          ./supabase/migrate.sh

@@ -6,7 +6,7 @@ const SUB = [
   { href: '/administravimas/inventorius', title: 'Inventorius' },
   { href: '/administravimas/tiekejai', title: 'Paslaugos ir sutartys' },
   { href: '/ukis', title: 'Užsakymai' },
-  { href: '/saskaitos', title: 'Sąskaitos' },
+  { href: '/finansai', title: 'Sąskaitos' },
   { href: '/administravimas/pastas', title: 'Paštas ir siuntos' },
 ];
 
