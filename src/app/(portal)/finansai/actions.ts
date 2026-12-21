@@ -85,7 +85,8 @@ export async function approveInvoice(f: FormData) {
   const supabase = await createClient();
   const id = s(f, 'id')!;
   if (!(await isApprover(supabase, me.id))) return;
-  await supabase.from('invoice_approvals').upsert({ invoice_id: id, user_id: me.id });
+  const { error: aErr } = await supabase.from('invoice_approvals').upsert({ invoice_id: id, user_id: me.id }, { ignoreDuplicates: true });
+  if (aErr) console.error('invoice_approvals', aErr.message);
   await logAction('approve', 'invoices', id);
   const st = await approvalState(supabase, id);
   if (st.done) {
