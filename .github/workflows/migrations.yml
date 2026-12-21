@@ -16,6 +16,6 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Nėra SUPABASE_DB_URL secret"; exit 1; fi
+          if [ -z "$SUPABASE_DB_URL" ]; then echo "::notice::Nėra SUPABASE_DB_URL secret – migracijos praleidžiamos (paleisti per Supabase SQL Editor)"; exit 0; fi
           sudo apt-get -qq install -y postgresql-client >/dev/null 2>&1 || true
           ./supabase/migrate.sh
