@@ -851,8 +851,10 @@ alter table invoices add constraint invoices_paid_method_check check (paid_metho
 
 -- 2. Kas tvirtina sąskaitas (savininkas pažymi žmones skiltyje Finansai)
 alter table profiles add column if not exists invoice_approver boolean not null default false;
-update profiles set invoice_approver = true where role = 'owner' and not invoice_approver
-  and not exists (select 1 from profiles where invoice_approver);
+-- Pradžiai: savininkas (Justinas) ir Ingrida, jei jau turi paskyrą. Vėliau keičiama portale.
+update profiles set invoice_approver = true where not invoice_approver
+  and not exists (select 1 from profiles where invoice_approver and role <> 'owner')
+  and (role = 'owner' or full_name ilike 'ingrid%' or email ilike 'ingrid%');
 
 create or replace function is_invoice_approver() returns boolean language sql stable security definer set search_path = public as $$
   select coalesce((select invoice_approver from profiles where id = auth.uid() and active), false)
