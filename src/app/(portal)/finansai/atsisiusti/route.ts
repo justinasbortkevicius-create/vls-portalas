@@ -15,12 +15,15 @@ export async function GET(req: Request) {
   const kat = sp.get('kat'), bus = sp.get('bus');
   const range = periodRange({ lp: sp.get('lp'), sav: sp.get('sav'), men: sp.get('men'), met: sp.get('met') });
   const supabase = await createClient();
-  let q = supabase.from('invoices').select('supplier,number,created_at,file_path,category').not('file_path', 'is', null).order('created_at').limit(200);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- filtrų grandinė per gili TS tipams
+  let q: any = supabase.from('invoices').select('supplier,number,created_at,file_path,category').not('file_path', 'is', null).order('created_at').limit(200);
   if (range) q = q.gte('created_at', range.from).lt('created_at', range.to);
   if (kat) q = q.eq('category', kat);
-  if (bus === 'neapmoketa') q = q.in('status', ['Pateikta', 'Patvirtinta']);
+  if (bus === 'neapmoketa') q = q.is('paid_at', null).neq('status', 'Atmesta');
+  else if (bus === 'Apmokėta') q = q.not('paid_at', 'is', null);
+  else if (bus === 'isankstines') q = q.eq('is_prepayment', true);
   else if (bus) q = q.eq('status', bus);
-  const { data: rows } = await q;
+  const { data: rows } = (await q) as { data: { supplier: string; number: string | null; created_at: string; file_path: string | null; category: string | null }[] | null };
 
   const files: Record<string, [Uint8Array, { level: 0 }]> = {};
   const safe = (x: string) => x.replace(/[\\/:*?"<>|]+/g, '_').trim().slice(0, 60);

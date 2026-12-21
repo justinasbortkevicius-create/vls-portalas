@@ -34,7 +34,7 @@ export async function uploadInvoice(f: FormData) {
     const sup = d.supplier ? (sups ?? []).find((x) => { const a = norm(x.name), b = norm(d.supplier!); return a && (b.includes(a) || a.includes(b)); }) : undefined;
     const row = {
       supplier: sup?.name ?? d.supplier ?? `Neatpažinta (${names[i]})`, number: d.number ?? null, amount_eur: d.amount_eur ?? null, due_date: d.due_date ?? null,
-      purpose: extra ?? d.purpose ?? sup?.service ?? null, file_path: up.error ? null : file_path, category, project,
+      purpose: extra ?? d.purpose ?? sup?.service ?? null, file_path: up.error ? null : file_path, category, project, is_prepayment: f.get('is_prepayment') === 'on',
       comment: d.supplier && d.amount_eur ? null : `Patikrinti: ${d.note}`,
     };
     // Dublikatas: tas pats sąskaitos nr. jau įkeltas (ne atmestas).
@@ -65,7 +65,7 @@ export async function fixInvoice(f: FormData) {
   const id = s(f, 'id')!;
   const { data: inv } = await supabase.from('invoices').select('uploaded_by,status').eq('id', id).single();
   if (!inv || !(await canEditInvoice(supabase, me, inv))) return;
-  await supabase.from('invoices').update({ supplier: s(f, 'supplier'), number: s(f, 'number'), amount_eur: n(f, 'amount_eur'), due_date: s(f, 'due_date'), purpose: s(f, 'purpose'), category: cat(f), project: s(f, 'project'), comment: null }).eq('id', id);
+  await supabase.from('invoices').update({ supplier: s(f, 'supplier'), number: s(f, 'number'), amount_eur: n(f, 'amount_eur'), due_date: s(f, 'due_date'), purpose: s(f, 'purpose'), category: cat(f), project: s(f, 'project'), is_prepayment: f.get('is_prepayment') === 'on', comment: null }).eq('id', id);
   await logAction('update', 'invoices', id, { fix: true });
   revalidatePath('/finansai');
 }
@@ -108,9 +108,10 @@ export async function approveInvoice(f: FormData) {
   await logAction('approve', 'invoices', id);
   const st = await approvalState(supabase, id);
   if (st.done) {
-    const { data: inv } = await supabase.from('invoices').update({ status: 'Patvirtinta', approved_by: me.id, approved_at: new Date().toISOString(), comment: s(f, 'comment') })
+    const { data: cur } = await supabase.from('invoices').select('paid_at').eq('id', id).single();
+    const { data: inv } = await supabase.from('invoices').update({ status: cur?.paid_at ? 'Apmokėta' : 'Patvirtinta', approved_by: me.id, approved_at: new Date().toISOString(), comment: s(f, 'comment') })
       .eq('id', id).eq('status', 'Pateikta').select('*').single();
-    if (inv) {
+    if (inv && inv.status === 'Patvirtinta') {
       await sendMail(process.env.ACCOUNTING_EMAIL, `Sąskaita apmokėjimui: ${inv.supplier}`, `Patvirtinta apmokėti: ${line(inv)}.\nFailas – portale, skiltyje Finansai.`);
       await tellUploader(supabase, inv, 'Patvirtinta');
     }
@@ -154,12 +155,15 @@ export async function setPaid(f: FormData) {
   const id = s(f, 'id')!, method = s(f, 'method');
   const can = ['owner', 'facility_admin', 'accounting'].includes(me.role) || (await isApprover(supabase, me.id));
   if (!can) return;
+  const { data: cur } = await supabase.from('invoices').select('status').eq('id', id).single();
+  if (!cur || cur.status === 'Atmesta') return;
   if (method === 'Neapmokėta') {
-    await supabase.from('invoices').update({ status: 'Patvirtinta', paid_method: null, paid_at: null, paid_by: null }).eq('id', id).eq('status', 'Apmokėta');
+    await supabase.from('invoices').update({ status: cur.status === 'Apmokėta' ? 'Patvirtinta' : cur.status, paid_method: null, paid_at: null, paid_by: null }).eq('id', id);
     await logAction('unpaid', 'invoices', id);
   } else if (method && (PAID_METHODS as readonly string[]).includes(method)) {
-    const { data: inv } = await supabase.from('invoices').update({ status: 'Apmokėta', paid_method: method, paid_at: new Date().toISOString(), paid_by: me.id })
-      .eq('id', id).in('status', ['Patvirtinta', 'Apmokėta']).select('*').single();
+    // Apmokėti galima ir prieš patvirtinimą (pvz. išankstinė kortele); būsena „Apmokėta“ – kai jau patvirtinta.
+    const { data: inv } = await supabase.from('invoices').update({ status: cur.status === 'Pateikta' ? 'Pateikta' : 'Apmokėta', paid_method: method, paid_at: new Date().toISOString(), paid_by: me.id })
+      .eq('id', id).select('*').single();
     await logAction('paid', 'invoices', id, { method });
     if (inv) await tellUploader(supabase, inv, `Apmokėta (${method.toLowerCase()})`);
   }

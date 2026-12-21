@@ -912,3 +912,8 @@ drop policy if exists "files inv read" on storage.objects;
 create policy "files inv read" on storage.objects for select
   using (bucket_id = 'files' and (storage.foldername(name))[1] = 'saskaitos'
     and (has_role('owner','manager','accounting','facility_admin') or is_invoice_approver() or owner = auth.uid()));
+
+-- ===== 0014_isankstines.sql =====
+-- Sąskaitos: žymė „išankstinė“. Apmokėjimas (paid_at) gali būti pažymėtas ir prieš patvirtinimą (pvz. kortele).
+-- Supabase → SQL Editor → Run. Galima paleisti pakartotinai.
+alter table invoices add column if not exists is_prepayment boolean not null default false;
