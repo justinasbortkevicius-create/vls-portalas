@@ -2,11 +2,14 @@ import 'server-only';
 import { createClient } from './supabase/server';
 import { PAGES, type Role } from './roles';
 
+const LEGACY: Record<string, string> = { '/saskaitos': '/finansai' };
+
 /** Savininko nustatytos skiltys žmogui. null – įrašo nėra (mato pagal rolę) arba lentelė dar nesukurta. */
 export async function pageOverride(userId: string): Promise<string[] | null> {
   const { data, error } = await (await createClient()).from('user_pages').select('pages').eq('user_id', userId).maybeSingle();
   if (error || !data) return null;
-  const pages = (data as { pages: string[] }).pages ?? [];
+  // Senos skiltys, sujungtos į kitas (pvz. Sąskaitos + Finansai → Finansai).
+  const pages = [...new Set(((data as { pages: string[] }).pages ?? []).map((p) => LEGACY[p] ?? p))];
   return pages.length ? pages : null; // tuščias sąrašas = pagal rolę
 }
 

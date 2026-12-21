@@ -43,7 +43,7 @@ export async function uploadInvoice(f: FormData) {
     await sendMail(process.env.APPROVER_EMAIL, `Sąskaitos tvirtinimui (${lines.length})`, body + '\n\nPatvirtinkite portale, skiltyje „Sąskaitos apmokėjimui“.');
     await sendMail(process.env.ACCOUNTING_EMAIL, `Įkeltos naujos sąskaitos (${lines.length})`, body + '\n\nFailai – portale, skiltyje „Sąskaitos apmokėjimui“. Apmokėti galima, kai vadovas patvirtina.');
   }
-  revalidatePath('/saskaitos');
+  revalidatePath('/finansai');
 }
 
 /** Pataisyti nuskaitytus duomenis (kol sąskaita nepatvirtinta). */
@@ -52,7 +52,7 @@ export async function fixInvoice(f: FormData) {
   const id = s(f, 'id')!;
   await supabase.from('invoices').update({ supplier: s(f, 'supplier'), number: s(f, 'number'), amount_eur: n(f, 'amount_eur'), due_date: s(f, 'due_date'), purpose: s(f, 'purpose'), comment: null }).eq('id', id);
   await logAction('update', 'invoices', id, { fix: true });
-  revalidatePath('/saskaitos');
+  revalidatePath('/finansai');
 }
 
 /** Mėnesio suvestinė buhalterijai: visos to mėnesio sąskaitos su būsenomis. */
@@ -71,7 +71,7 @@ export async function sendSummary(f: FormData) {
   const ok = await sendMail(process.env.ACCOUNTING_EMAIL, `Sąskaitų suvestinė ${month}`, body);
   await logAction('send', 'invoice_summary', month, { ok, count: rows.length });
   const { redirect } = await import('next/navigation');
-  redirect(`/saskaitos?suvestine=${ok ? 'issiusta' : 'nepavyko'}`);
+  redirect(`/finansai?suvestine=${ok ? 'issiusta' : 'nepavyko'}`);
 }
 
 export async function setInvoiceStatus(f: FormData) {
@@ -84,12 +84,12 @@ export async function setInvoiceStatus(f: FormData) {
   if (status === 'Apmokėta') patch.paid_at = new Date().toISOString();
   const { data: inv } = await supabase.from('invoices').update(patch).eq('id', id).select('*').single();
   await logAction('update', 'invoices', id, { status });
-  if (!inv) return revalidatePath('/saskaitos');
+  if (!inv) return revalidatePath('/finansai');
   const line = `${inv.supplier}, nr. ${inv.number ?? '—'}, ${inv.amount_eur ?? '—'} €, apmokėti iki ${inv.due_date ?? '—'}`;
   if (status === 'Patvirtinta') await sendMail(process.env.ACCOUNTING_EMAIL, `Sąskaita apmokėjimui: ${inv.supplier}`, `Patvirtinta apmokėti: ${line}.\nFailas – portale, skiltyje „Sąskaitos apmokėjimui“.`);
   const { data: who } = await supabase.from('profiles').select('email').eq('id', inv.uploaded_by).single();
   if (status !== 'Pateikta') await sendMail(who?.email, `Jūsų įkelta sąskaita: ${status}`, `${line}\nBūsena: ${status}.${inv.comment ? `\nKomentaras: ${inv.comment}` : ''}`);
-  revalidatePath('/saskaitos');
+  revalidatePath('/finansai');
 }
 
 export async function openFile(f: FormData) {
