@@ -10,7 +10,9 @@ Jei neterminuota arba duomens nėra – null.`;
 const str = (v: unknown, max: number) => (v && String(v) !== 'null' ? String(v).trim().slice(0, max) : undefined);
 const date = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : undefined);
 
-function parse(text: string, note: string, cats: string[]): ContractData {
+function parse(raw: unknown, note: string, cats: string[]): ContractData {
+  // Workers AI kartais grąžina jau išparsintą objektą, ne tekstą.
+  const text = typeof raw === 'string' ? raw : JSON.stringify(raw ?? '');
   const m = text.match(/\{[\s\S]*\}/);
   if (!m) return { note: 'Nepavyko nuskaityti – užpildyk ranka' };
   try {
@@ -70,7 +72,7 @@ export async function readContract(file: File, cats: string[]): Promise<Contract
       const r = await run(a, TEXT, { messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: text }], max_tokens: 400 });
       const out = parse(r.response ?? '', 'nuskaityta iš PDF', cats);
       // Diagnostikai: jei nieko nerasta – kiek teksto ir ką grąžino modelis.
-      if (!out.counterparty && !out.subject) out.note = `PDF tekstas ${text.length} simb.; atsakymas: ${(r.response ?? '').replace(/\s+/g, ' ').slice(0, 160)}`;
+      if (!out.counterparty && !out.subject) out.note = `PDF tekstas ${text.length} simb.; atsakymas: ${(typeof r.response === 'string' ? r.response : JSON.stringify(r.response ?? '')).replace(/\s+/g, ' ').slice(0, 160)}`;
       return out;
     }
   } catch (e) { return { note: `Nepavyko nuskaityti: ${String(e).slice(0, 80)}` }; }
