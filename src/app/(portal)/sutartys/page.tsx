@@ -11,11 +11,11 @@ export default async function Sutartys({ searchParams }: { searchParams: Promise
   const supabase = await createClient();
   const admin = me.role === 'owner' || me.role === 'facility_admin';
   const [{ data: cons }, { data: sups }] = await Promise.all([
-    supabase.from('facility_contracts').select('*').order('created_at', { ascending: false }),
+    supabase.from('facility_contracts').select('*'),
     supabase.from('suppliers').select('id,name').eq('active', true).order('name'),
   ]);
-  const list = (cons ?? []) as Con[];
   const supName = (id: string | null) => sups?.find((x) => x.id === id)?.name;
+  const list = ((cons ?? []) as Con[]).sort((a, b) => (supName(a.supplier_id) ?? a.counterparty ?? '').localeCompare(supName(b.supplier_id) ?? b.counterparty ?? '') || a.created_at.localeCompare(b.created_at));
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
   const soon = new Date(now.getTime() + 60 * 86400000).toISOString().slice(0, 10);
@@ -30,7 +30,7 @@ export default async function Sutartys({ searchParams }: { searchParams: Promise
       {admin && (
         <div className="card">
           <form action={uploadContract} className="row">
-            <label>Įkelti sutartį (PDF / nuotrauka)<input type="file" name="file" required accept="application/pdf,image/*" /></label>
+            <label>Įkelti sutartį ir priedus (galima kelis failus)<input type="file" name="file" multiple required accept="application/pdf,image/*" /></label>
             <label>Tiekėjas{supSelect(tiekejas)}</label>
             <button>Įkelti</button>
           </form>
