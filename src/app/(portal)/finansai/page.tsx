@@ -12,7 +12,7 @@ import { approveInvoice, fixInvoice, openFile, rejectInvoice, sendSummary, setAp
 type Inv = {
   id: string; uploaded_by: string; supplier: string; number: string | null; amount_eur: number | null; due_date: string | null; purpose: string | null;
   file_path: string | null; status: string; comment: string | null; created_at: string; category: string | null; project: string | null;
-  paid_method: string | null; paid_at: string | null;
+  paid_method: string | null; paid_at: string | null; is_prepayment: boolean | null;
 };
 type SP = { suvestine?: string; lp?: string; sav?: string; men?: string; met?: string; kat?: string; bus?: string };
 
@@ -27,7 +27,9 @@ export default async function Finansai({ searchParams }: { searchParams: Promise
   const range = periodRange(sp), def = nowDefaults();
   if (range) q = q.gte('created_at', range.from).lt('created_at', range.to);
   if (sp.kat) q = q.eq('category', sp.kat);
-  if (sp.bus === 'neapmoketa') q = q.in('status', ['Pateikta', 'Patvirtinta']);
+  if (sp.bus === 'neapmoketa') q = q.is('paid_at', null).neq('status', 'Atmesta');
+  else if (sp.bus === 'Apmokėta') q = q.not('paid_at', 'is', null);
+  else if (sp.bus === 'isankstines') q = q.eq('is_prepayment', true);
   else if (sp.bus) q = q.eq('status', sp.bus);
 
   const [{ data: rows }, { data: people }, approvers, rule, { data: budgets }] = await Promise.all([
@@ -66,6 +68,7 @@ export default async function Finansai({ searchParams }: { searchParams: Promise
           <ReceiptInput label="Sąskaitos (PDF arba nuotrauka)" button="Įkelti" />
           <CategoryFields projects={projects} />
           <label>Paslauga / už ką (trumpai)<input name="purpose" /></label>
+          <label style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><input type="checkbox" name="is_prepayment" />Išankstinė sąskaita</label>
         </form>
       </div>
 
@@ -85,7 +88,7 @@ export default async function Finansai({ searchParams }: { searchParams: Promise
         <label>Kategorija<select name="kat" defaultValue={sp.kat ?? ''}><option value="">Visos</option>
           {INVOICE_GROUPS.map((g) => <optgroup key={g.group} label={g.group}>{g.items.map((c) => <option key={c}>{c}</option>)}</optgroup>)}</select></label>
         <label>Būsena<select name="bus" defaultValue={sp.bus ?? ''}><option value="">Visos</option><option value="Pateikta">Laukia patvirtinimo</option>
-          <option value="Patvirtinta">Patvirtinta, neapmokėta</option><option value="neapmoketa">Visos neapmokėtos</option><option value="Apmokėta">Apmokėta</option><option value="Atmesta">Atmesta</option></select></label>
+          <option value="Patvirtinta">Patvirtinta, neapmokėta</option><option value="neapmoketa">Visos neapmokėtos</option><option value="Apmokėta">Apmokėta</option><option value="isankstines">Išankstinės</option><option value="Atmesta">Atmesta</option></select></label>
         <button className="ghost">Rodyti</button>
         <a href={zip} className="btn-link">Atsisiųsti rodomas (ZIP)</a>
       </form>
@@ -93,19 +96,20 @@ export default async function Finansai({ searchParams }: { searchParams: Promise
       <div className="card">
         <h2>{seesAll ? 'Sąskaitos' : 'Mano sąskaitos'} <span className="muted">· {range ? `${range.label} · ` : ''}{list.length} vnt., {sum(list)} €</span></h2>
         <div className="tw"><table>
-          <thead><tr><th>Įkelta</th><th>Tiekėjas</th><th>Paslauga</th><th>Kategorija</th><th className="r">Suma €</th><th>Apmokėti iki</th><th>Failas</th><th>Patvirtinimas</th><th>Apmokėjimas</th></tr></thead>
+          <thead><tr><th>Įkelta</th><th>Tiekėjas</th><th>Paslauga</th><th>Kategorija</th><th className="r">Suma €</th><th>Apmokėti iki</th><th>Failas</th><th>Patvirtinimas</th><th>Būsena</th></tr></thead>
           <tbody>{list.map((r) => {
             const got = approvedBy(r.id);
             return (
               <tr key={r.id}>
                 <td>{r.created_at.slice(0, 10)}<div className="muted">{name(r.uploaded_by)}</div></td>
-                <td>{r.supplier}{r.number && <div className="muted">nr. {r.number}</div>}{r.comment && <div className={r.status === 'Pateikta' ? 'over' : 'muted'}>{r.comment}</div>}
+                <td>{r.supplier}{r.is_prepayment && <> <span className="badge">išankstinė</span></>}{r.number && <div className="muted">nr. {r.number}</div>}{r.comment && <div className={r.status === 'Pateikta' ? 'over' : 'muted'}>{r.comment}</div>}
                   {canEdit(r) && (
                     <details className="inl"><summary>taisyti</summary><form action={fixInvoice} className="row"><input type="hidden" name="id" value={r.id} />
                       <input name="supplier" defaultValue={r.supplier} /><input name="number" defaultValue={r.number ?? ''} placeholder="nr." style={{ width: 90 }} />
                       <input name="amount_eur" defaultValue={r.amount_eur ?? ''} placeholder="€" style={{ width: 80 }} /><input type="date" name="due_date" defaultValue={r.due_date ?? ''} />
                       <input name="purpose" defaultValue={r.purpose ?? ''} placeholder="paslauga" />
                       <CategoryFields category={r.category} project={r.project} projects={projects} />
+                      <label style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><input type="checkbox" name="is_prepayment" defaultChecked={!!r.is_prepayment} />Išankstinė</label>
                       <button className="ghost">Išsaugoti</button></form></details>)}
                 </td>
                 <td>{r.purpose ?? '—'}</td>
@@ -124,12 +128,16 @@ export default async function Finansai({ searchParams }: { searchParams: Promise
                         <button>Patvirtinti</button><button className="ghost" formAction={rejectInvoice}>Atmesti</button></form>)}
                 </td>
                 <td>
-                  {r.status === 'Apmokėta' ? <>Apmokėta {r.paid_method?.toLowerCase()}<div className="muted">{r.paid_at?.slice(0, 10)}</div></>
-                    : r.status === 'Patvirtinta' ? 'Neapmokėta' : '—'}
-                  {canPay && (r.status === 'Patvirtinta' || r.status === 'Apmokėta') && (
+                  <div><span className={'badge' + (r.status === 'Atmesta' ? '' : r.status === 'Pateikta' ? '' : ' live')}>
+                    {r.status === 'Atmesta' ? 'Atmesta' : r.status === 'Pateikta' ? `Laukia patvirtinimo ${[...got].filter((u) => approvers.some((a) => a.id === u)).length}/${approvers.length}` : 'Patvirtinta'}
+                  </span></div>
+                  {r.status !== 'Atmesta' && (r.paid_at
+                    ? <div style={{ marginTop: 4 }}><span className="badge live">Apmokėta {r.paid_method?.toLowerCase()}</span> <span className="muted">{r.paid_at.slice(0, 10)}</span></div>
+                    : <div style={{ marginTop: 4 }} className="over">Neapmokėta</div>)}
+                  {canPay && r.status !== 'Atmesta' && (
                     <form action={setPaid} className="row"><input type="hidden" name="id" value={r.id} />
-                      {r.status === 'Patvirtinta'
-                        ? <><button name="method" value="Pavedimu">Apmokėta pavedimu</button><button name="method" value="Kortele">Apmokėta kortele</button></>
+                      {!r.paid_at
+                        ? <><button name="method" value="Pavedimu" style={{ padding: '2px 8px' }}>Apmokėta pavedimu</button><button name="method" value="Kortele" style={{ padding: '2px 8px' }}>Apmokėta kortele</button></>
                         : <button className="ghost" name="method" value="Neapmokėta" style={{ padding: '2px 8px' }}>Grąžinti į neapmokėtas</button>}
                     </form>)}
                 </td>
