@@ -6,11 +6,11 @@ export default function CategoryFields({ category, project, projects }: { catego
     <>
       <label>Kategorija
         <select name="category" defaultValue={category ?? ''}>
-          <option value="">— pasirinkti —</option>
+          <option value="">—</option>
           {INVOICE_GROUPS.map((g) => <optgroup key={g.group} label={g.group}>{g.items.map((c) => <option key={c}>{c}</option>)}</optgroup>)}
         </select>
       </label>
-      <label>Projektas (jei projekto)<input name="project" list="inv-projects" defaultValue={project ?? ''} style={{ width: 170 }} /></label>
+      <label>Projektas<input name="project" list="inv-projects" defaultValue={project ?? ''} style={{ width: 170 }} /></label>
       <datalist id="inv-projects">{projects.map((p) => <option key={p} value={p} />)}</datalist>
     </>
   );
