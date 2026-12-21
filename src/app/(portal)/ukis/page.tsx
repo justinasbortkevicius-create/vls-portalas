@@ -1,10 +1,8 @@
 import { requirePage } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
 import { openContractFile } from '../administravimas/actions';
-import { addOrder, setOrderStatus } from './actions';
 import { SupplierForm, type Con, type Sup } from './SupplierForm';
 
-const STATUSES = ['Reikia užsakyti', 'Užsakyta', 'Gauta', 'Atšaukta'];
 const sm = { padding: '2px 8px', fontSize: 13 };
 
 export default async function Biuras() {
@@ -12,8 +10,8 @@ export default async function Biuras() {
   const supabase = await createClient();
   const admin = me.role === 'owner' || me.role === 'facility_admin';
   const seesSuppliers = admin || me.role === 'manager' || me.role === 'accounting';
-  const [{ data: orders }, { data: sups }, { data: cons }] = await Promise.all([
-    supabase.from('facility_orders').select('*').order('created_at', { ascending: false }).limit(50),
+  // Užsakymai biurui kol kas paslėpti (duomenys lieka, actions.ts nepakeistas).
+  const [{ data: sups }, { data: cons }] = await Promise.all([
     seesSuppliers ? supabase.from('suppliers').select('*').eq('active', true).order('category').order('name') : Promise.resolve({ data: [] as Sup[] }),
     seesSuppliers ? supabase.from('facility_contracts').select('id,valid_to,file_path') : Promise.resolve({ data: [] as Con[] }),
   ]);
@@ -56,27 +54,6 @@ export default async function Biuras() {
         </div>
       )}
 
-      <details className="card" open={!seesSuppliers}>
-        <summary><b>Užsakymai biurui</b> <span className="muted">· kava, vanduo, kanceliarija, remontas</span></summary>
-        <form action={addOrder} className="row" style={{ margin: '10px 0' }}>
-          <label>Ko reikia<input name="item" required placeholder="pvz. kava" /></label>
-          <label>Kiekis<input name="quantity" placeholder="pvz. 3 kg" /></label>
-          <button>Užsakyti</button>
-        </form>
-        <div className="tw"><table>
-          <thead><tr><th>Data</th><th>Ko reikia</th><th>Kiekis</th><th>Būsena</th></tr></thead>
-          <tbody>{(orders ?? []).map((o) => (
-            <tr key={o.id}><td>{o.created_at.slice(0, 10)}</td><td>{o.item}</td><td>{o.quantity ?? '—'}</td>
-              <td>{admin ? (
-                <form action={setOrderStatus} className="row" style={{ gap: 4 }}><input type="hidden" name="id" value={o.id} />
-                  <select name="status" defaultValue={o.status}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select>
-                  <input type="hidden" name="amount_eur" value={o.amount_eur ?? ''} /><button className="ghost" style={sm}>Išsaugoti</button></form>
-              ) : o.status}</td>
-            </tr>))}
-            {!orders?.length && <tr><td colSpan={4} className="muted">Užsakymų nėra.</td></tr>}
-          </tbody>
-        </table></div>
-      </details>
     </>
   );
 }
