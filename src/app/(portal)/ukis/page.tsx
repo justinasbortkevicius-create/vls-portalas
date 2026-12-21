@@ -1,79 +1,82 @@
 import { requirePage } from '@/lib/session';
 import { createClient } from '@/lib/supabase/server';
-import { fe } from '@/lib/format';
-import { addContract, addOrder, setOrderStatus } from './actions';
+import { openContractFile } from '../administravimas/actions';
+import { addOrder, setOrderStatus } from './actions';
+import { SupplierForm, type Con, type Sup } from './SupplierForm';
 
 const STATUSES = ['Reikia užsakyti', 'Užsakyta', 'Gauta', 'Atšaukta'];
-const CATS = ['Nuoma', 'Komunalinės', 'Valymas', 'IT', 'Automobiliai', 'Draudimas', 'Kita'];
+const sm = { padding: '2px 8px', fontSize: 13 };
 
-export default async function Ukis() {
+export default async function Biuras() {
   const me = await requirePage('/ukis');
   const supabase = await createClient();
   const admin = me.role === 'owner' || me.role === 'facility_admin';
-  const canContracts = admin || me.role === 'manager';
-  const [{ data: orders }, { data: contracts }] = await Promise.all([
-    supabase.from('facility_orders').select('*').order('created_at', { ascending: false }).limit(100),
-    canContracts ? supabase.from('facility_contracts').select('*').order('valid_to', { ascending: true }) : Promise.resolve({ data: [] as never[] }),
+  const seesSuppliers = admin || me.role === 'manager' || me.role === 'accounting';
+  const [{ data: orders }, { data: sups }, { data: cons }] = await Promise.all([
+    supabase.from('facility_orders').select('*').order('created_at', { ascending: false }).limit(50),
+    seesSuppliers ? supabase.from('suppliers').select('*').eq('active', true).order('category').order('name') : Promise.resolve({ data: [] as Sup[] }),
+    seesSuppliers ? supabase.from('facility_contracts').select('id,valid_to,file_path') : Promise.resolve({ data: [] as Con[] }),
   ]);
+  const C = new Map(((cons ?? []) as Con[]).map((c) => [c.id, c]));
+  const list = (sups ?? []) as Sup[];
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
-  const soon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 60).toISOString().slice(0, 10);
+  const soon = new Date(now.getTime() + 60 * 86400000).toISOString().slice(0, 10);
 
   return (
     <>
-      <h1>Ūkis ir biuras</h1>
+      <h1>Biuras</h1>
 
-      <div className="card">
-        <h2>Užsakymai</h2>
-        <p className="muted">Ko trūksta biure (kava, vanduo, kanceliarija, remontas). Pateikti gali visi, vykdo ūkio administratorius.</p>
-        <form action={addOrder} className="row" style={{ margin: '10px 0' }}>
-          <label>Ko reikia<input name="item" required placeholder="pvz. kava" /></label>
-          <label>Kiekis<input name="quantity" placeholder="pvz. 3 kg" /></label>
-          <label>Tiekėjas<input name="supplier" /></label>
-          <button>Pateikti</button>
-        </form>
-        <div className="tw"><table>
-          <thead><tr><th>Data</th><th>Ko reikia</th><th>Kiekis</th><th>Tiekėjas</th><th>Būsena</th><th className="r">Suma €</th>{admin && <th />}</tr></thead>
-          <tbody>{(orders ?? []).map((o) => (
-            <tr key={o.id}><td>{o.created_at.slice(0, 10)}</td><td>{o.item}</td><td>{o.quantity ?? '—'}</td><td>{o.supplier ?? '—'}</td>
-              {admin ? (
-                <td colSpan={3}><form action={setOrderStatus} className="row"><input type="hidden" name="id" value={o.id} />
-                  <select name="status" defaultValue={o.status}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select>
-                  <input name="amount_eur" defaultValue={o.amount_eur ?? ''} placeholder="€" style={{ width: 80 }} /><button className="ghost">Išsaugoti</button></form></td>
-              ) : (<><td>{o.status}</td><td className="r">{fe(o.amount_eur)}</td></>)}
-            </tr>))}
-            {!orders?.length && <tr><td colSpan={7} className="muted">Užsakymų nėra.</td></tr>}
-          </tbody>
-        </table></div>
-      </div>
-
-      {canContracts && (
+      {seesSuppliers && (
         <div className="card">
-          <h2>Ūkio sutartys</h2>
-          <p className="muted">Nuoma, komunalinės, valymas, IT, automobiliai. Klientų ir projektų sutartys čia nelaikomos. Raudonai – baigiasi per 60 d.</p>
-          {admin && (
-            <form action={addContract} className="row" style={{ margin: '10px 0' }}>
-              <label>Pavadinimas<input name="title" required /></label>
-              <label>Kita šalis<input name="counterparty" /></label>
-              <label>Kategorija<select name="category">{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
-              <label>Galioja nuo<input type="date" name="valid_from" /></label>
-              <label>Galioja iki<input type="date" name="valid_to" /></label>
-              <label>€ / mėn.<input name="monthly_eur" style={{ width: 90 }} /></label>
-              <label>Failas<input type="file" name="file" /></label>
-              <button>Pridėti</button>
-            </form>
-          )}
+          <h2>Perkamos paslaugos</h2>
+          {admin && <details className="inl" style={{ marginBottom: 10 }}><summary>+ Pridėti</summary><SupplierForm /></details>}
           <div className="tw"><table>
-            <thead><tr><th>Sutartis</th><th>Kita šalis</th><th>Kategorija</th><th>Galioja</th><th className="r">€ / mėn.</th><th>Failas</th></tr></thead>
-            <tbody>{(contracts ?? []).map((c) => (
-              <tr key={c.id}><td>{c.title}</td><td>{c.counterparty ?? '—'}</td><td>{c.category ?? '—'}</td>
-                <td className={c.valid_to && c.valid_to >= today && c.valid_to <= soon ? 'over' : ''}>{c.valid_from ?? '…'} – {c.valid_to ?? 'neterminuota'}</td>
-                <td className="r">{fe(c.monthly_eur)}</td><td>{c.file_path ? 'Yra' : '—'}</td></tr>))}
-              {!contracts?.length && <tr><td colSpan={6} className="muted">Sutarčių dar nesuvesta.</td></tr>}
+            <thead><tr><th>Paslauga</th><th>Tiekėjas – ką teikia</th><th>Kontaktinis žmogus</th><th>Sutartis</th></tr></thead>
+            <tbody>{list.map((x) => {
+              const c = x.contract_id ? C.get(x.contract_id) : undefined;
+              const end = c?.valid_to;
+              return (
+                <tr key={x.id}>
+                  <td><b>{x.category ?? '—'}</b></td>
+                  <td>{x.name}<div className="muted">{x.service ?? ''}</div>
+                    {admin && <details className="inl"><summary>keisti</summary><SupplierForm x={x} c={c} /></details>}</td>
+                  <td>{x.contact_person ?? <span className="muted">—</span>}
+                    {(x.phone || x.email) && <div className="muted">{x.phone && <a href={`tel:${x.phone}`}>{x.phone}</a>}{x.phone && x.email && ' · '}{x.email && <a href={`mailto:${x.email}`}>{x.email}</a>}</div>}</td>
+                  <td>{c?.file_path
+                    ? <form action={openContractFile} className="row" style={{ gap: 6, alignItems: 'center' }}><input type="hidden" name="path" value={c.file_path} /><button className="ghost" style={sm}>Atidaryti</button></form>
+                    : <span className="muted">neįkelta</span>}
+                    {end && <div className={end <= soon ? 'over' : 'muted'}>{end < today ? `baigėsi ${end}` : `iki ${end}`}</div>}</td>
+                </tr>
+              );
+            })}
+              {!list.length && <tr><td colSpan={4} className="muted">Dar nieko nėra.{admin && ' Spausk „+ Pridėti“.'}</td></tr>}
             </tbody>
           </table></div>
         </div>
       )}
+
+      <details className="card" open={!seesSuppliers}>
+        <summary><b>Užsakymai biurui</b> <span className="muted">· kava, vanduo, kanceliarija, remontas</span></summary>
+        <form action={addOrder} className="row" style={{ margin: '10px 0' }}>
+          <label>Ko reikia<input name="item" required placeholder="pvz. kava" /></label>
+          <label>Kiekis<input name="quantity" placeholder="pvz. 3 kg" /></label>
+          <button>Užsakyti</button>
+        </form>
+        <div className="tw"><table>
+          <thead><tr><th>Data</th><th>Ko reikia</th><th>Kiekis</th><th>Būsena</th></tr></thead>
+          <tbody>{(orders ?? []).map((o) => (
+            <tr key={o.id}><td>{o.created_at.slice(0, 10)}</td><td>{o.item}</td><td>{o.quantity ?? '—'}</td>
+              <td>{admin ? (
+                <form action={setOrderStatus} className="row" style={{ gap: 4 }}><input type="hidden" name="id" value={o.id} />
+                  <select name="status" defaultValue={o.status}>{STATUSES.map((x) => <option key={x}>{x}</option>)}</select>
+                  <input type="hidden" name="amount_eur" value={o.amount_eur ?? ''} /><button className="ghost" style={sm}>Išsaugoti</button></form>
+              ) : o.status}</td>
+            </tr>))}
+            {!orders?.length && <tr><td colSpan={4} className="muted">Užsakymų nėra.</td></tr>}
+          </tbody>
+        </table></div>
+      </details>
     </>
   );
 }
