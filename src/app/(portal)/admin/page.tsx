@@ -2,10 +2,10 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import CopyText from '@/components/CopyText';
 import { requirePage } from '@/lib/session';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createServiceClient } from '@/lib/supabase/server';
 import { PAGES, ROLE_LABEL, type Role } from '@/lib/roles';
 import { people, type Person } from '@/lib/timesheet';
-import { invite, resetPassword, setActive, setPages, setRole } from './actions';
+import { invite, passwordsForAll, resetPassword, setActive, setPages, setRole } from './actions';
 
 type Prof = { id: string; email: string; full_name: string | null; role: Role; active: boolean };
 type Row = { key: string; name: string; email: string; inMonday: boolean; prof: Prof | null; pages: string[] | null };
@@ -27,6 +27,14 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
     people().catch(() => [] as Person[]),
   ]);
   const profs = (users ?? []) as Prof[];
+  // Laikini slaptažodžiai (tik savininkui): saugomi vartotojo metaduomenyse, kol žmogus nepasikeičia savo.
+  const pw = new Map<string, { temp: string | null; signedIn: boolean }>();
+  if (owner && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    try {
+      const { data } = await createServiceClient().auth.admin.listUsers({ perPage: 1000 });
+      data?.users.forEach((u) => pw.set(u.id, { temp: (u.user_metadata?.temp_password as string) ?? null, signedIn: !!u.last_sign_in_at }));
+    } catch { /* be slaptažodžių stulpelio */ }
+  }
   const pagesBy = new Map(((up.data ?? []) as { user_id: string; pages: string[] }[]).map((r) => [r.user_id, r.pages]));
   const byEmail = new Map(profs.map((p) => [p.email.toLowerCase(), p]));
 
@@ -77,6 +85,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
       )}
       <nav className="subnav">{Object.entries(FILTERS).map(([k, v]) => <Link key={k} href={k === 'visi' ? '/admin' : `/admin?f=${k}`} style={f === k ? { borderColor: 'var(--accent)' } : undefined}>{v} ({count[k as keyof typeof count]})</Link>)}</nav>
 
+      {owner && (
+        <form action={passwordsForAll} className="row">
+          <button className="ghost">Sukurti laikinus slaptažodžius visiems, kurie dar nesijungė</button>
+          <span className="muted">Laiškai nesiunčiami – slaptažodis matosi prie žmogaus, kol jis nepasikeičia savo.</span>
+        </form>
+      )}
+
       <div className="adm-list">
         {shown.map((r) => {
           const p = r.prof;
@@ -90,10 +105,19 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
                 <div className="adm-who"><b>{r.name}</b><span className="muted">{r.email}{!r.inMonday && ' · nėra Monday'}</span></div>
                 <span className={`badge ${p?.active ? 'live' : ''}`}>{status}</span>
                 <span className="adm-role">{p ? ROLE_LABEL[role] : '—'}</span>
+                {owner && p && p.id !== me.id && (() => {
+                  const x = pw.get(p.id);
+                  return <span className="adm-pw" style={{ fontFamily: 'monospace' }}>{x?.temp ? `🔑 ${x.temp}` : x?.signedIn ? <span className="muted">savo slaptažodis</span> : <span className="muted">be slaptažodžio</span>}</span>;
+                })()}
                 <span className="adm-sees muted">{!p ? '' : custom ? `Tik: ${SECTIONS.filter((s) => custom.includes(s.href)).map((s) => s.title).join(', ')}` : `Pagal rolę · ${sees.length} skiltys`}</span>
               </summary>
 
               <div className="adm-body">
+                {owner && p && pw.get(p.id)?.temp && (
+                  <div className="row" style={{ marginBottom: 10 }}>
+                    <CopyText text={`SOLO Design portalas: ${process.env.PORTAL_URL || 'https://vls-portalas.solodesign.workers.dev'}\nEl. paštas: ${p.email}\nLaikinas slaptažodis: ${pw.get(p.id)!.temp}\n\nPrisijungęs pirmą kartą, susikurk savo slaptažodį.`} label="Kopijuoti prisijungimo duomenis" />
+                  </div>
+                )}
                 {!p ? (
                   <form action={invite} className="adm-form">
                     <input type="hidden" name="email" value={r.email} /><input type="hidden" name="full_name" value={r.name} />

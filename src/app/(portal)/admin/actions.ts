@@ -48,7 +48,7 @@ async function issuePassword(userId: string, email: string, name: string) {
   const { data: u } = await admin.auth.admin.getUserById(userId);
   const { error } = await admin.auth.admin.updateUserById(userId, {
     password, email_confirm: true,
-    user_metadata: { ...(u?.user?.user_metadata ?? {}), must_change_password: true },
+    user_metadata: { ...(u?.user?.user_metadata ?? {}), must_change_password: true, temp_password: password },
   });
   if (error) return { error: error.message };
   const url = await portalUrl();
@@ -189,4 +189,24 @@ export async function setPages(f: FormData) {
   await logAction('update', 'user_pages', id, { pages: byRole ? 'pagal rolę' : pages });
   revalidatePath('/admin');
   redirect(`/admin?ok=${encodeURIComponent(byRole ? 'Skiltys: pagal rolę' : 'Skiltys išsaugotos')}`);
+}
+
+/** Savininkas: laikinus slaptažodžius sukuria visiems, kurie dar nė karto nesijungė (laiškai nesiunčiami). */
+export async function passwordsForAll() {
+  const me = await getMe();
+  if (me?.role !== 'owner') fail('Tik savininkas');
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) fail('Cloudflare nenustatytas SUPABASE_SERVICE_ROLE_KEY');
+  const admin = createServiceClient();
+  const { data, error } = await admin.auth.admin.listUsers({ perPage: 1000 });
+  if (error) fail(`Vartotojų sąrašas negautas: ${error.message}`);
+  let n = 0;
+  for (const u of data!.users) {
+    if (u.id === me!.id || u.last_sign_in_at || u.user_metadata?.temp_password) continue;
+    const password = tempPassword();
+    const r = await admin.auth.admin.updateUserById(u.id, { password, email_confirm: true, user_metadata: { ...(u.user_metadata ?? {}), must_change_password: true, temp_password: password } });
+    if (!r.error) n++;
+  }
+  await logAction('password_bulk', 'profiles', undefined, { count: n });
+  revalidatePath('/admin');
+  redirect(`/admin?ok=${encodeURIComponent(`Laikini slaptažodžiai sukurti: ${n}. Matosi prie kiekvieno vartotojo.`)}`);
 }
